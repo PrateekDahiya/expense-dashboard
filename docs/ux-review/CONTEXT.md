@@ -9,6 +9,7 @@ Separate UX review documentation and issue list for the React app. This folder e
 | `README.md` | Purpose, how to pick/fix an issue, status summary |
 | `review.md` | Review scope, method, coverage matrix, automated diagnostics and page-by-page findings (what passed and what needs improvement) |
 | `issues.md` | Numbered actionable UX issues (`UX-01` …) with severity, area, problem, evidence, recommendation and Open/Closed status |
+| `ui-improvements.md` | Curated visual/UX enhancement proposals (`UI-01`…`UI-16`) with priority picks and suggested bundles; awaiting user selection before planning |
 | `CONTEXT.md` | This directory guide |
 
 ## Working rules

@@ -1,16 +1,15 @@
 ﻿# Final Report — React Upgrade Run (2027-01-01)
 
 ## Verdict
-**GO for the React migration / seven requested changes; three later user-reported dashboard issues are logged as OPEN and intentionally on hold.**
-FinLens now runs as a React 18 application served by the existing local Node/MySQL backend. All seven originally requested changes are implemented, tested in a real browser against MySQL, and documented. Final `npm run test:all` after the user-requested revert: **170 passed, 0 failed, 0 skipped** (120 core + 26 DB + 24 React E2E).
+**GO — complete and verified.** FinLens runs as a React 18 application served by the existing local Node/MySQL backend. All seven requested changes are implemented, tested in a real browser against MySQL, and documented. Final suites: **170 passed, 0 failed, 0 skipped** (120 core + 26 DB + 24 React E2E).
 
-**Open follow-ups awaiting user instruction (not fixed):**
-- **I-10:** Dashboard Category-wise Expenses tooltip shows wrong amount (`Rent: ₹0.00 (2 txns)` with Nov + Dec selected; count is correct). A fix was tested then reverted at user request.
-- **I-11:** Dashboard Other Expenses breakdown percentage lines appear empty/unfilled for every metric instead of filling according to percentage of expenses.
-- **I-12:** Dashboard has no margin between the Other Expenses and Recent Transactions cards, so they appear stuck together / misaligned.
-Only the attempted I-10 tooltip code/test changes existed and were fully reverted; no code changes were made for I-11 or I-12. See `issue-log.md` and D22.
+Follow-up dashboard issues **I-10, I-11 and I-12 are fixed and closed** after the user asked to continue:
+- **I-10:** Category-wise Expenses tooltip now reads the dataset value instead of the category index; Rent shows `₹18,000.00 (1 txn)` (Dec) and `₹36,000.00 (2 txns)` (Nov+Dec).
+- **I-11:** Other Expenses breakdown progress lines now render filled proportionally to each displayed percentage (bar/fill spans made block-level).
+- **I-12:** Added a 14px margin between the Other Expenses/Income row and Recent Transactions.
+Regression assertions were added to R02 and R14; details in `issue-log.md`.
 
-The built app is being served at **http://127.0.0.1:4173** from `dist/` (rebuilt after the user-requested revert of the tooltip change), with the existing runtime MySQL database `finlens` intact.
+The built app is being served at **http://127.0.0.1:4173** from `dist/` (rebuilt after the fixes), with the existing runtime MySQL database `finlens` intact.
 
 ## What shipped
 ### React migration
@@ -52,15 +51,16 @@ npm run test:all    # fresh build + all suites: 170 tests
 
 ## Evidence
 - **Test results:** `docs/run-react-upgrade/test-results.md`; summaries in `test-results/{unit,db,react-e2e}-summary.json`; screenshots in `test-results/react-e2e/`.
-- **Important decisions:** `docs/run-react-upgrade/decisions.md` (D1–D21), including React+Vite+AG Grid choice, multi-month aggregation/PDF chooser semantics, additive schema, simplified-name presentation-only rule, palette/sidebar/compact behavior, test hooks, and server-required limitation.
-- **Issues found/fixed:** `docs/run-react-upgrade/issue-log.md` — 9 entries, all closed with retests:
+- **Important decisions:** `docs/run-react-upgrade/decisions.md` (D1–D22), including React+Vite+AG Grid choice, multi-month aggregation/PDF chooser semantics, additive schema, simplified-name presentation-only rule, palette/sidebar/compact behavior, test hooks, server-required limitation, and the user-directed hold/resume for follow-up issues.
+- **Issues found/fixed:** `docs/run-react-upgrade/issue-log.md` — 12 entries, all closed with retests:
   - AG Grid v34 click events (`colId` removed) broke Categorize/Edit/Original until fixed via `column.getColId()`.
   - Desktop hamburger specificity bug; AG Grid clipped description text; password input autofocus.
   - Blank grid on combined zero-row filters → explicit empty overlay.
   - Mobile topbar upload overflow; mobile Settings 629px overflow from statements table min-content.
   - Test-support exposure of bundled `Chart`; harness row/ID/async-month corrections.
+  - User-reported dashboard follow-ups: I-10 horizontal-bar tooltip amount, I-11 empty Other Expenses progress lines, I-12 missing margin before Recent Transactions — fixed with R02/R14 regression assertions.
 - **Visual QA:** reviewed light/dark, compact, multi-month popover, AG Grid, upload/error/password/duplicates, mobile dashboard/drawer/modal; automated R21 asserts no horizontal overflow across all views; harness fails on unexpected console/page errors.
-- **Runtime check:** `/api/health` OK (MySQL 8.0.46, schema v1); served HTML references the latest `dist` bundle (`assets/index-CKNhbofW.js`, `assets/index-qcDgurC1.css`).
+- **Runtime check:** `/api/health` OK (MySQL 8.0.46, schema v1); served HTML references the current `dist` bundle generated after the follow-up fixes.
 
 ## Known limitations / notes
 - **Local server required:** built SPA uses root-absolute asset paths and MySQL API; `file://` opening is unsupported (D21). R22 verifies offline/save-failure handling by aborting `/api/state`.

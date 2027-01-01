@@ -54,4 +54,11 @@
 - `dist/` and `tests/react-e2e/fixtures/` are now git-ignored; removed `/css/` static serving, updated DB static/security tests for current assets; README updated; added root + per-directory `CONTEXT.md` guides.
 - Verification after cleanup: `npm run test:all` = core 120 passed, DB 26 passed, React E2E 24 passed (170 total), 0 failed.
 
+## 2027-01-01 — Dashboard follow-up fixes (I-10, I-11, I-12)
+- **I-10 tooltip amount:** `src/components/charts.jsx` `baseTooltip` now prefers numeric `c.raw` (dataset value), then numeric `parsed`, `parsed.x`, `parsed.y`; horizontal Category-wise Expenses bars no longer read the category index (`Rent` = `₹18,000.00` Dec / `₹36,000.00 (2 txns)` Nov+Dec).
+- **I-11 Other Expenses progress lines:** CSS spans `.breakdown-bar` and `.breakdown-bar-fill` set to `display:block` so percentage widths/heights render; all rows now fill according to their displayed percentage.
+- **I-12 section spacing:** added `.recent-card { margin-top: 14px; }` to separate Recent Transactions from the Other Expenses/Income row.
+- Added harness helper `chartTooltipLines` and regression assertions in R02 (single-month tooltip, fill widths/percentages, ≥12px gap) and R14 (multi-month tooltip).
+- Verification: `npm run test:e2e` 24/24 passed; final `npm run test:all` (see test-results) 170/170 passed. Issue log I-01…I-12 all closed.
+
 (End of run log.)

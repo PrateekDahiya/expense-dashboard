@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import {
   test, openApp, loadSample, assertStats, waitDashboardReady, waitGrid, getState, waitState, navTo,
   openMonthFilter, closeMonthFilter,   waitModal, closeModal, waitModalClosed, exportOnce, saveDownload, fileStartsWith,
-  clickMonthOption, waitSidebarWidth,
+  clickMonthOption, waitSidebarWidth, chartTooltipLines,
   DEC_STATS, NOV_DEC_STATS, OCT_DEC_STATS,
   assert, assertEq, assertIncludes, assertTextIncludes, assertNotIncludes, assertGreater, assertMatch
 } from './harness.mjs';
@@ -65,6 +65,8 @@ test('R14', 'Multi-month popover: custom UI, guard, aggregation, reports restric
   assertIncludes(await page.locator('[data-testid="dash-month-title"]').innerText(), 'Nov 2025', 'combined dashboard title starts Nov 2025');
   assertIncludes(await page.locator('[data-testid="dash-month-title"]').innerText(), 'Dec 2025', 'combined dashboard title ends Dec 2025');
   await assertStats(page, NOV_DEC_STATS, 'Nov+Dec');
+  const multiTip = await chartTooltipLines(page, 'chart-category', 0);
+  assert(multiTip && multiTip.some((l) => l.includes('Rent') && l.includes('₹36,000.00') && l.includes('(2 txns)')), `multi-month category tooltip shows combined Rent amount (got ${JSON.stringify(multiTip)})`);
   assertIncludes(await page.locator('.dash-sub').innerText(), '54 transactions', 'combined txn count');
   assertIncludes(await page.locator('.dash-sub').innerText(), '2 statements', 'combined statement count');
   assertEq(await page.locator('.pending-item').count(), 3, 'pending aggregated across selection');

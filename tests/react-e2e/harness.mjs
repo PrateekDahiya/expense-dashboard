@@ -151,6 +151,20 @@ export async function chartCount(page) {
   }).length, CHART_IDS);
 }
 
+export async function chartTooltipLines(page, testId, index, datasetIndex = 0) {
+  return page.evaluate(({ id, index, datasetIndex }) => {
+    const chart = Chart.getChart(document.querySelector('[data-testid="' + id + '"]'));
+    if (!chart) return null;
+    const lines = [];
+    chart.tooltip.setActiveElements([{ datasetIndex, index }], { x: 0, y: 0 });
+    chart.tooltip.update(true);
+    (chart.tooltip.body || []).forEach((b) => (b.lines || []).forEach((l) => lines.push(l)));
+    chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+    chart.tooltip.update(true);
+    return lines;
+  }, { id: testId, index, datasetIndex });
+}
+
 export async function clickChart(t, id, datasetIndex, index) {
   const page = t.page;
   await page.evaluate((cid) => {

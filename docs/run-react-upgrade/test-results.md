@@ -1,6 +1,6 @@
 ﻿# Test Results — React Upgrade Run
 
-## Final runs (2027-01-01, fresh production build)
+## Final runs (2027-01-01, fresh production build, including dashboard follow-up fixes I-10/I-11/I-12)
 | Suite | Command | Result |
 | --- | --- | --- |
 | Core unit/integration/export | `npm test` | **120 passed**, 0 failed, 0 skipped |
@@ -21,7 +21,7 @@ Build: `vite build` succeeds. Output: `dist/index.html` (1.66 kB), CSS 58.48 kB 
 | ID | Coverage | Result |
 | --- | --- | --- |
 | R01 | Onboarding, sample load, 8 stats, 5 charts, pending panel, desktop hamburger hidden, history AG Grid | PASS |
-| R02 | Dec 2025 reconciliation/stats/pending/sample flags | PASS |
+| R02 | Dec 2025 reconciliation/stats/pending/sample flags; category tooltip value, Other Expenses progress fill widths/percentages, Recent Transactions spacing | PASS |
 | R03 | Chart drills (bar/doughnut), Open in Transactions filter, cash-flow month switch | PASS |
 | R04 | Pending transfer resolve + remembered rule, reload persistence, rule listing | PASS |
 | R05 | AG Grid edit/categorize + quick picks + original narration in edit modal, badges/pending | PASS |
@@ -33,7 +33,7 @@ Build: `vite build` succeeds. Output: `dist/index.html` (1.66 kB), CSS 58.48 kB 
 | R11 | Malformed CSV, random text CSV, scanned PDF errors; state unchanged; choose another/settings | PASS |
 | R12 | Password PDF prompt/empty/wrong/correct/import; password absent from state/API/storage/DOM/requests/console | PASS |
 | R13 | Duplicate re-upload excluded by default, import disabled, Include override, cancel safe | PASS |
-| R14 | Month multi-select custom popover, last-month guard, aggregation, Reports restriction, combined transactions, multi-month CSV, PDF chooser, reload persistence, keyboard/outside click | PASS |
+| R14 | Month multi-select custom popover, last-month guard, combined totals + category tooltip (`Rent ₹36,000.00 (2 txns)`), Reports restriction, combined transactions, multi-month CSV, PDF chooser, reload persistence, keyboard/outside click | PASS |
 | R15 | PDF pending gate, resolve all, valid PDF download, multi-month PDF chooser per month | PASS |
 | R16 | CSV/Excel exports single + multi-month (dashboard/transactions), Simplified Name/Channel columns | PASS |
 | R17 | Light/dark/system app + sidebar + grid theming, persistence, compact in both themes | PASS |

@@ -1,6 +1,6 @@
 /* React E2E scenarios R01–R07: onboarding, dashboard, charts, pending edits, custom categories, rules */
 import {
-  test, openApp, loadSample, assertStats, chartCount, waitDashboardReady, waitGrid, clickChart,
+  test, openApp, loadSample, assertStats, chartCount, waitDashboardReady, waitGrid, clickChart, chartTooltipLines,
   waitModal, modalTitle, closeModal, waitModalClosed, getState, waitState, navTo, centerRow, actionButton,
   DEC_STATS, OCT_STATS,
   assert, assertEq, assertIncludes, assertTextIncludes, assertNotIncludes, assertGreater
@@ -96,6 +96,26 @@ test('R02', 'December 2025 reconciliation, stat values, pending panel and sample
   assertTextIncludes(pending, 'No suggestion', 'pending no suggestion');
   assertEq(await page.locator('.recent-card .mini-txn').count(), 6, 'recent transactions 6');
   assertIncludes(await page.locator('.recent-card').innerText(), 'Cult Fit', 'recent simplified name');
+
+  const categoryTip = await chartTooltipLines(page, 'chart-category', 0);
+  assert(categoryTip && categoryTip.some((l) => l.includes('Rent') && l.includes('₹18,000.00') && l.includes('(1 txn)')), `category-wise expense tooltip uses amount, not bar index (got ${JSON.stringify(categoryTip)})`);
+
+  const breakdownBars = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="other-expenses-card"] .breakdown-row')).map((row) => {
+    const bar = row.querySelector('.breakdown-bar').getBoundingClientRect();
+    const fill = row.querySelector('.breakdown-bar-fill').getBoundingClientRect();
+    const pct = parseFloat((row.querySelector('.breakdown-pct') || {}).textContent || '0');
+    return { barW: bar.width, fillW: fill.width, pct };
+  }));
+  assert(breakdownBars.length > 0, 'Other Expenses breakdown rows present');
+  assert(breakdownBars.every((b) => b.barW > 0 && b.fillW > 0), `every Other Expenses progress line is filled (${JSON.stringify(breakdownBars.slice(0, 4))})`);
+  assert(breakdownBars.every((b) => Math.abs((b.fillW / b.barW) * 100 - Math.max(2, Math.min(100, b.pct))) <= 2), `progress line widths match displayed percentages (${JSON.stringify(breakdownBars.slice(0, 4))})`);
+
+  const layoutGap = await page.evaluate(() => {
+    const breakdown = document.querySelector('.breakdown-layout').getBoundingClientRect();
+    const recent = document.querySelector('[data-testid="recent-card"]').getBoundingClientRect();
+    return recent.top - breakdown.bottom;
+  });
+  assert(layoutGap >= 12, `Other Expenses and Recent Transactions are separated by a visible margin (gap ${layoutGap}px)`);
   assertIncludes(await page.locator('.income-card').innerText(), 'Only the Total Income group counts as income.', 'income note');
 
   const info = await page.evaluate(() => {

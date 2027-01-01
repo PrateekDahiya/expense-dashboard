@@ -386,6 +386,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .strip-item strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.recent-card { margin-top: 14px; }
 .chart-card { min-width: 0; display: flex; flex-direction: column; }
 .chart-card.span-2 { grid-column: span 2; }
 .chart-box { position: relative; height: 270px; padding: 8px 14px 12px; }
@@ -429,8 +430,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .breakdown-name { font-size: 12.5px; font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .breakdown-amt { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .breakdown-meter { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.breakdown-bar { flex: 1 1 auto; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; min-width: 50px; }
-.breakdown-bar-fill { height: 100%; border-radius: 99px; background: var(--cat, var(--primary)); }
+.breakdown-bar { display: block; flex: 1 1 auto; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; min-width: 50px; }
+.breakdown-bar-fill { display: block; height: 100%; border-radius: 99px; background: var(--cat, var(--primary)); }
 .breakdown-pct { width: 42px; text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; flex: 0 0 42px; }
 .breakdown-count { font-size: 11px; color: var(--muted); white-space: nowrap; flex: 0 0 auto; }
 .breakdown-chevron { display: inline-flex; color: var(--muted); transition: transform 0.15s ease; }

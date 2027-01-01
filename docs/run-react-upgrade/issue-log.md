@@ -13,9 +13,9 @@ Every defect found during the React migration and 7-item upgrade is logged here 
 | I-07 | High | Mobile Settings | Settings page widened to 629px at 390px viewport from statements table min-content | Closed | E2E R21 | `.settings-grid` → `minmax(0, 1fr)` ≤1040px, `.settings-card { min-width: 0 }`, `.table-scroll { contain: paint }`; R21 all-views overflow checks pass |
 | I-08 | Low | Test support | Bundled Chart.js not reachable as `window.Chart`, blocking chart E2E assertions | Closed | E2E run 1 | Expose `window.Chart = Chart` in `charts.jsx` (D20); R01–R03/R17 pass |
 | I-09 | Low | Test harness | AG Grid pinned action column duplicates row nodes; sample fixture IDs were off by one; controlled month checkbox needs async state wait | Closed | E2E runs 2–4 | Added `centerRow`/`actionButton` helpers, corrected IDs (`_016` RAHUL, `_017` PRIYA, `_018` ABC, `_024` ZOMATO), added `clickMonthOption`; final runs 24/24 pass (no app defect) |
-| I-10 | High | Dashboard charts | Category-wise Expenses tooltip shows wrong amount (e.g. `Rent: ₹0.00 (2 txns)`) while txn count is correct, seen with Nov + Dec selected | **Open** | User report after run | A tooltip value fix was prepared and verified, then **reverted at user request**; awaiting instruction to implement |
-| I-11 | Medium | Dashboard — Other Expenses | Breakdown percentage lines appear empty/unfilled for every metric instead of filling according to percentage of expenses | **Open** | User report after run | Logged only per user instruction; not investigated/fixed yet |
-| I-12 | Medium | Dashboard layout | No margin between Other Expenses and Recent Transactions sections, so they appear stuck together instead of properly aligned | **Open** | User report after run | Logged only per user instruction; not investigated/fixed yet |
+| I-10 | High | Dashboard charts | Category-wise Expenses tooltip shows wrong amount (e.g. `Rent: ₹0.00 (2 txns)`) while txn count is correct, seen with Nov + Dec selected | Closed | User report after run | Fixed tooltip value to read dataset value instead of category index; single-month Rent `₹18,000.00 (1 txn)` and Nov+Dec `₹36,000.00 (2 txns)` asserted in R02/R14; E2E 24/24 pass |
+| I-11 | Medium | Dashboard — Other Expenses | Breakdown percentage lines appear empty/unfilled for every metric instead of filling according to percentage of expenses | Closed | User report after run | `.breakdown-bar-fill` spans were inline so width/height were ignored; set bar/fill `display:block`; R02 asserts every fill width >0 and matches its displayed percentage |
+| I-12 | Medium | Dashboard layout | No margin between Other Expenses and Recent Transactions sections, so they appear stuck together instead of properly aligned | Closed | User report after run | Added `.recent-card { margin-top: 14px }`; R02 asserts a visible gap (≥12px) between `.breakdown-layout` and Recent Transactions |
 
 ## Details
 
@@ -28,15 +28,16 @@ Every defect found during the React migration and 7-item upgrade is logged here 
 - **I-07** — At ≤1040px `.settings-grid` used bare `1fr`, whose automatic minimum expanded to the statements table's 628px min-content. Fixed grid track/min-width and paint containment on `.table-scroll` so tables scroll inside the card; R21 verifies every mobile view has `scrollWidth <= innerWidth`.
 - **I-08 / I-09** — Test-support/harness defects only; no user-facing behavior change beyond exposing the already-bundled Chart constructor. Recorded for transparency.
 
-## Details — open follow-ups (held pending user instruction)
+## Details — resolved after user go-ahead
 
-- **I-10 — Category-wise Expenses tooltip amount** — User reports: with Nov + Dec selected, hovering the Category-wise Expenses bar shows `Rent: ₹0.00 (2 txns)`; transaction count is right, amount is wrong. Earlier attempt (horizontal bar tooltip value read from dataset value rather than the category index; with Nov+Dec Rent should show `₹36,000.00 (2 txns)`) was tested and then reverted per user instruction. Issue remains open in the reverted build; no further work until user says so.
-- **I-11 — Other Expenses breakdown lines** — User reports all metric progress lines in the Dashboard "Other Expenses" breakdown appear empty/unfilled instead of filling according to the percentage of expenses. Logged only; no code was ever changed for this.
-- **I-12 — Dashboard section spacing** — User reports there is no margin between the Dashboard "Other Expenses" card and the "Recent Transactions" card, so they appear stuck together instead of properly aligned. Logged only; no code has been changed for this.
+- **I-10 — Category-wise Expenses tooltip amount** — Root cause: for the horizontal bar chart (`indexAxis: 'y'`), Chart.js `parsed.y` is the category index, so the shared tooltip read `0` for Rent while the count came from the bucket. Fix in `src/components/charts.jsx`: prefer numeric `c.raw` dataset value, then `parsed` number, then `parsed.x`, then `parsed.y`. With Nov + Dec selected Rent now shows `₹36,000.00 (2 txns)`; single-month Dec Rent shows `₹18,000.00 (1 txn)`.
+- **I-11 — Other Expenses breakdown lines** — Root cause: `.breakdown-bar` / `.breakdown-bar-fill` are `<span>` elements; the fill span stayed inline so its percentage `width` and `height:100%` did not render. Fix in `src/theme.css`: `display:block` on both bar and fill. Every row now paints a filled line proportional to its displayed percentage.
+- **I-12 — Dashboard section spacing** — Fix in `src/theme.css`: added `.recent-card { margin-top: 14px; }` matching other dashboard section gaps. Recent Transactions now clears the Other Expenses/Income row instead of touching it.
 
-## Revert status
-Only the attempted tooltip fix (I-10) existed in code: `src/components/charts.jsx` tooltip value logic and a temporary E2E assertion in `tests/react-e2e/scenarios-months-theme.mjs`. Both are reverted; no code changes for I-11 or I-12 were made. `dist/` was rebuilt from reverted source and the runtime server is serving that bundle.
+**Regression coverage:** R02 now checks the single-month category tooltip value, every Other Expenses fill's width vs displayed percentage, and the gap to Recent Transactions; R14 checks the multi-month category tooltip (`₹36,000.00 (2 txns)`). React E2E 24/24 pass after fixes.
+
+## History of the revert
+The first I-10 fix was prepared while the user paused the work and was reverted at their request; only that tooltip code/test existed at the time (no fixes for I-11/I-12 existed yet). After the user asked to continue with the issues, the tooltip fix was re-applied and I-11/I-12 were implemented and verified.
 
 ## Final status
-React migration / 7 requested changes: complete with `npm run test:all` green (core 120/120, DB 26/26, React E2E 24/24) for the baseline after revert.
-**Open user-reported follow-ups:** I-10, I-11 and I-12, logged and intentionally not worked on yet per user instruction.
+React migration / 7 requested changes: complete. All issues I-01…I-12 are **Closed** with retest evidence. Final suites: core 120/120, DB 26/26, React E2E 24/24 (170 passed, 0 failed).

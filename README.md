@@ -153,6 +153,10 @@ Each important directory has a `CONTEXT.md` describing what lives there, what it
 - **Scanned PDFs:** not supported (no OCR) — export CSV/Excel from the bank instead. FinLens stops with a typed error rather than guessing.
 - **Currencies/format:** Indian rupee display with `en-IN` grouping; internal math in paise.
 
+## Feedback / backlog
+
+Add changes or bugs you find to [`BACKLOG.md`](BACKLOG.md) under **Open**; the agent can pick tasks from there in follow-up runs without needing to be interrupted.
+
 ## Documentation
 
 - [React upgrade run report](docs/run-react-upgrade/final-report.md)
@@ -161,15 +165,9 @@ Each important directory has a `CONTEXT.md` describing what lives there, what it
 - [Test plan](docs/run-react-upgrade/test-plan.md) and [test results](docs/run-react-upgrade/test-results.md)
 - [Documentation index](docs/README.md)
 
-## Known issues / open follow-ups
+## Issue tracking
 
-These user-reported dashboard issues are tracked as **Open** in the issue log and intentionally left for a follow-up change:
-
-- Category-wise Expenses chart tooltip shows an incorrect amount (count is correct), for example `Rent: ₹0.00 (2 txns)` when Nov + Dec are selected.
-- Other Expenses breakdown percentage lines appear empty/unfilled instead of reflecting each category's percentage of expenses.
-- Missing spacing between the Other Expenses card and Recent Transactions section, making them look stuck together.
-
-See [issue-log.md](docs/run-react-upgrade/issue-log.md) for details and test evidence.
+No open issues are currently tracked. The React migration issues and dashboard follow-ups (category-wise expense tooltip amount, Other Expenses progress lines, Recent Transactions spacing) are documented with fixes and regression coverage in [issue-log.md](docs/run-react-upgrade/issue-log.md).
 
 ## Privacy and data safety
 

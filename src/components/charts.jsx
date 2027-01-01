@@ -25,8 +25,10 @@ export function baseTooltip(th, formatter) {
     padding: 10, cornerRadius: 8, boxPadding: 4, usePointStyle: true,
     callbacks: {
       label: function (c) {
-        const raw = c.parsed;
-        const val = typeof raw === 'number' ? raw : raw && typeof raw.y === 'number' ? raw.y : raw && typeof raw.x === 'number' ? raw.x : 0;
+        const val = typeof c.raw === 'number' ? c.raw
+          : typeof c.parsed === 'number' ? c.parsed
+            : c.parsed && typeof c.parsed.x === 'number' ? c.parsed.x
+              : c.parsed && typeof c.parsed.y === 'number' ? c.parsed.y : 0;
         if (formatter) return formatter(c, val);
         return ' ' + (c.dataset && c.dataset.label ? c.dataset.label + ': ' : c.label ? c.label + ': ' : '') + window.FinLens.utils.formatINR(val);
       }

@@ -6,7 +6,8 @@ FinLens is a local-first personal finance and bank statement analyzer. A React U
 
 | Path | What it is / does |
 | --- | --- |
-| `README.md` | Main project documentation: features, setup, scripts, config, architecture, privacy, known issues |
+| `README.md` | Main project documentation: features, setup, scripts, config, architecture, privacy, issue tracking |
+| `BACKLOG.md` | User-editable queue for new changes/issues; agent picks tasks from **Open** and moves them to **Done** |
 | `index.html` | Vite entry: mounts `src/main.jsx` and loads classic core modules from `/js/**` plus the PDF font bundle |
 | `src/` | React 18 application (views, components, store, theme, browser helpers) |
 | `js/` | Authoritative UMD core logic: parsers, categorization, finance/reconciliation, exports, storage validation, demo data, description simplification; plus runtime fonts/pdf worker |

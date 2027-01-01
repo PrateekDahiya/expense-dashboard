@@ -88,4 +88,9 @@
 - `src/theme.css`: mobile-only toggle/expansion styles; desktop layout unchanged.
 - R21 asserts advanced filters collapsed by default, revealed on toggle, collapsed again. E2E 24/24 pass; UX issue list updated (5 open).
 
+## 2027-01-01 — UX review fixes UX-04, UX-05, UX-07
+- UX-04/UX-05: added `.table-scroll-hint` mobile-only “Scroll sideways…” hints, focusable `table-scroll` regions with aria-labels, and sticky first-column styling for report + statements tables; R21 asserts hints.
+- UX-07: `CategoriesView` now has a search box (`category-search`) filtering cards by name/description/kind with result count, clear button and no-match state; `.category-toolbar`/`.category-search` styles; R06 verifies search/clear.
+- E2E 24/24 pass; UX issue list now has 2 remaining open items (UX-09 toast overlay, UX-10 mobile legend).
+
 (End of run log.)

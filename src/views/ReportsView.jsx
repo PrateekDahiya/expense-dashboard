@@ -184,7 +184,8 @@ export default function ReportsView() {
 
       <div className="card" style={{ marginTop: 14, overflow: 'hidden' }} data-testid="reports-comparison">
         <div className="card-head"><div><h3>Month-over-Month Comparison</h3><p>Change vs the previous selected month. “—” means no prior month.</p></div></div>
-        <div className="table-scroll" style={{ marginTop: 12 }}>
+        <div className="table-scroll-hint"><Icon name="transactions" size={13} /> Scroll sideways to see all columns</div>
+        <div className="table-scroll" tabIndex={0} aria-label="Month-over-Month comparison table, scroll horizontally" style={{ marginTop: 6 }}>
           <table className="data-table report-table">
             <thead><tr><th>Month</th><th className="right">Income</th><th className="right">Expenses</th><th className="right">Refunds</th><th className="right">Net Cash Flow</th><th className="right">Rent</th><th className="right">Tiffin</th><th className="right">Other Expenses</th><th className="right">MoM Expense Change</th><th className="right">MoM Net Cash Flow Change</th></tr></thead>
             <tbody>
@@ -209,7 +210,8 @@ export default function ReportsView() {
 
       <div className="card" style={{ marginTop: 14, overflow: 'hidden' }} data-testid="reports-trend-table">
         <div className="card-head"><div><h3>Spending by Category</h3><p>Spending per category, by month.</p></div><span className="badge neutral">{cats.length} categories</span></div>
-        <div className="table-scroll" style={{ marginTop: 12 }}>
+        <div className="table-scroll-hint"><Icon name="transactions" size={13} /> Scroll sideways to see all months</div>
+        <div className="table-scroll" tabIndex={0} aria-label="Spending by category table, scroll horizontally" style={{ marginTop: 6 }}>
           <table className="data-table trend-table">
             <thead><tr><th>Category</th>{ms.map((m) => <th key={m.monthKey}>{m.shortLabel}</th>)}<th>Total</th></tr></thead>
             <tbody>

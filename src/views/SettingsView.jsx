@@ -197,7 +197,8 @@ export default function SettingsView() {
 
         <div className="card settings-card full">
           <div className="card-head"><div><h3>Statements</h3><p>Deleting a statement also deletes its transactions. Categories and rules stay.</p></div></div>
-          <div className="table-scroll" style={{ marginTop: 10, borderTop: '1px solid var(--border)' }}>
+          <div className="table-scroll-hint"><Icon name="transactions" size={13} /> Scroll sideways to see all columns</div>
+          <div className="table-scroll" tabIndex={0} aria-label="Statements table, scroll horizontally" style={{ marginTop: 6, borderTop: '1px solid var(--border)' }}>
             {statements.length ? (
               <table className="data-table" data-testid="settings-statements">
                 <thead><tr><th>Report month</th><th>File</th><th>Period</th><th className="right">Txns</th><th>Imported</th><th className="right"><span className="sr-only">Actions</span></th></tr></thead>

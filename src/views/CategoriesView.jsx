@@ -213,9 +213,15 @@ export default function CategoriesView() {
   const [ruleModal, setRuleModal] = useState(null);
   const [deletingRule, setDeletingRule] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [catQuery, setCatQuery] = useState('');
 
   const usage = useMemo(() => calc.categoryUsage(state, selectedMonths), [state, selectedMonths, calc]);
   const cats = useMemo(() => engine.getCategories(state).filter((c) => !c.system), [state, engine]);
+  const filteredCats = useMemo(() => {
+    const q = catQuery.trim().toLowerCase();
+    if (!q) return cats;
+    return cats.filter((c) => [c.name, c.description || '', KIND_LABEL[c.kind] || ''].join(' ').toLowerCase().includes(q));
+  }, [cats, catQuery]);
   const customCount = state.customCategories.length;
   const selectedLabel = selectedMonths.length === 1 ? monthLabel(selectedMonths[0], true) : selectedMonths.length + ' months';
   const catMap = useMemo(() => engine.categoryMap(state), [state, engine]);
@@ -268,9 +274,16 @@ export default function CategoriesView() {
         </div>
       </div>
 
-      <div className="section-head"><div><h2>Categories</h2><p>{cats.length} categories{customCount ? ' · ' + customCount + ' custom' : ''} · built-in categories are read-only.</p></div></div>
+      <div className="section-head"><div><h2>Categories</h2><p>{filteredCats.length === cats.length ? cats.length : filteredCats.length + ' of ' + cats.length} categories{customCount ? ' · ' + customCount + ' custom' : ''} · built-in categories are read-only.</p></div></div>
+      <div className="category-toolbar">
+        <div className="search-wrap category-search">
+          <Icon name="search" size={15} />
+          <input className="input" type="search" data-testid="category-search" placeholder="Search categories" aria-label="Search categories" value={catQuery} onChange={(e) => setCatQuery(e.target.value)} />
+        </div>
+        {catQuery ? <button type="button" className="link-btn" data-testid="category-search-clear" onClick={() => setCatQuery('')}>Clear search</button> : null}
+      </div>
       <div className="category-grid">
-        {cats.map((c) => {
+        {filteredCats.length ? filteredCats.map((c) => {
           const u = usage[c.id] || { allCount: 0, monthCount: 0, monthTotalPaise: 0 };
           const custom = !c.builtin;
           const desc = custom && c.description === 'Custom category.' ? KIND_HELP[c.kind] : c.description;
@@ -290,7 +303,7 @@ export default function CategoriesView() {
               <div className="cat-usage"><span><strong>{u.allCount}</strong> txn{u.allCount === 1 ? '' : 's'} total</span><span>{selectedLabel} <strong>{formatINR(u.monthTotalPaise)}</strong></span></div>
             </div>
           );
-        })}
+        }) : <div className="callout info" style={{ gridColumn: '1 / -1' }}><Icon name="info" size={16} /><div>No categories match “{catQuery}”. <button type="button" className="link-btn" onClick={() => setCatQuery('')}>Clear search</button></div></div>}
       </div>
 
       <div className="section-head">

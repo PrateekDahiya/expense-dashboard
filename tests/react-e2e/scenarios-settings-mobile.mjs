@@ -201,6 +201,13 @@ test('R21', 'Mobile 390x844: drawer navigation, stacked cards, no page overflow,
     await page.waitForSelector(sel);
     await page.waitForTimeout(350);
     if (view === 'dashboard') await waitDashboardReady(page);
+    if (view === 'reports') {
+      assertEq(await page.locator('.table-scroll-hint').count(), 2, 'mobile: reports tables show horizontal scroll hints');
+      assert(await page.locator('.table-scroll-hint').first().isVisible(), 'mobile: reports scroll hint visible');
+    }
+    if (view === 'settings') {
+      assert(await page.locator('.table-scroll-hint').isVisible(), 'mobile: settings statements scroll hint visible');
+    }
     await noHorizontalOverflow(page, view + ' mobile');
   }
 

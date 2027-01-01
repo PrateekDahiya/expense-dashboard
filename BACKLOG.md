@@ -1,3 +1,5 @@
+ 
+
 # FinLens Backlog — user-reported changes & issues
 
 Use this file to queue changes or bugs **without interrupting the agent**. Add items under **Open** (one bullet each is enough; rough notes are fine). The agent checks this file first, picks items from the top of **Open**, moves them to **In progress** while working, and moves them to **Done** after fixing and testing.
@@ -14,6 +16,8 @@ Please don't delete the headings; just add bullets under Open.
 -->
 
 _currently i can only download the pdf per month , allow to download for mulltiple months as well._
+
+i don't like the ui, take reference from othere finance platforms.
 
 ## In progress
 

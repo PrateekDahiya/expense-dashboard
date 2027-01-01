@@ -325,6 +325,12 @@ test('R06', 'Custom category add, assign in grid, rename/recolor, delete -> tran
   await loadSample(t);
   await navTo(t, 'categories');
 
+  await page.fill('[data-testid="category-search"]', 'Groceries');
+  assert(await page.locator('[data-testid="category-card-groceries"]').isVisible(), 'category search shows matching card');
+  assertEq(await page.locator('[data-testid="category-card-rent"]').count(), 0, 'category search hides non-matching cards');
+  await page.click('[data-testid="category-search-clear"]');
+  assert(await page.locator('[data-testid="category-card-rent"]').isVisible(), 'clearing category search restores cards');
+
   await page.click('[data-testid="add-cat-top"]');
   await waitModal(page, 'category-modal');
   await page.fill('[data-testid="cat-name"]', 'Pet care');

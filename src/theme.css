@@ -504,6 +504,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* ---------- Transactions / panels / AG Grid ---------- */
 .panel-card { padding: 12px 14px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 9px; }
+.mobile-filter-toggle { display: none; }
 .toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .search-wrap { position: relative; flex: 1 1 230px; min-width: 180px; }
 .search-wrap .icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
@@ -839,6 +840,10 @@ details.card > summary { cursor: pointer; font-size: 13px; font-weight: 600; col
   .toolbar-row .field-inline { flex: 1 1 130px; }
   .toolbar-row .field-inline .input { width: 100%; }
   .toolbar-row > .select { flex: 1 1 140px; width: auto; }
+  .mobile-filter-toggle { display: inline-flex; width: 100%; }
+  .panel-card .tx-advanced { display: none; }
+  .panel-card.filters-open .tx-advanced.select { display: block; flex: 1 1 100%; width: 100%; }
+  .panel-card.filters-open .tx-advanced.toolbar-row { display: flex; }
   .segmented { flex: 1 1 100%; justify-content: space-between; }
   .segmented button { flex: 1 1 auto; }
   .grid-host { height: 520px; }

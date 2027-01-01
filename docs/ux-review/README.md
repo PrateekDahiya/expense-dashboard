@@ -20,5 +20,5 @@ Separate UX review documentation for the React app. The goal is to inspect every
 ## Status
 
 - Review completed on 2026-01-01 (screenshots stored locally under git-ignored `test-results/ux-review/`).
-- **6 open UX issues** remain in [issues.md](issues.md) (UX-03/04/05/07/09/10); UX-01/02/06/08 were fixed with regression checks. None are blocking data correctness/functionality.
+- **5 open UX issues** remain in [issues.md](issues.md) (UX-04/05/07/09/10); UX-01/02/03/06/08 were fixed with regression checks. None are blocking data correctness/functionality.
 - No horizontal page overflow or console errors were found at 1440×950 or 390×844 across all six views; all 24 React E2E scenarios pass (with hover check added).

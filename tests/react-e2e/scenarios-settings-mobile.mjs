@@ -152,6 +152,12 @@ test('R21', 'Mobile 390x844: drawer navigation, stacked cards, no page overflow,
   }, null, { timeout: 5000 });
   await waitGrid(page, 'transactions', 1);
   await page.waitForTimeout(500);
+  assert(!(await page.locator('[data-testid="tx-status-transactions"]').isVisible()), 'mobile: advanced filters collapsed by default');
+  await page.click('[data-testid="tx-more-transactions"]');
+  assert(await page.locator('[data-testid="tx-status-transactions"]').isVisible(), 'mobile: More filters reveals status');
+  assert(await page.locator('[data-testid="tx-from-transactions"]').isVisible(), 'mobile: More filters reveals date range');
+  await page.click('[data-testid="tx-more-transactions"]');
+  assert(!(await page.locator('[data-testid="tx-status-transactions"]').isVisible()), 'mobile: Hide filters collapses advanced filters');
   await noHorizontalOverflow(page, 'transactions mobile');
   const gridLayout = await page.evaluate(() => {
     const host = document.querySelector('[data-testid="transactions-grid"]');

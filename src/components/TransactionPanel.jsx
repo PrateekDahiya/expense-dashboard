@@ -28,6 +28,7 @@ export default function TransactionPanel({ tableId, transactions, pageSize = 25,
   const { state } = useApp();
   const [filters, setFilters] = useState(() => getStoredFilters(tableId));
   const [counts, setCounts] = useState({ visible: transactions.length, total: transactions.length });
+  const [showMore, setShowMore] = useState(false);
 
   const { rows, catMap } = useMemo(() => filterTransactions(transactions, filters, state), [transactions, filters, state]);
   const chips = useMemo(() => filterChips(filters, catMap), [filters, catMap]);
@@ -59,7 +60,7 @@ export default function TransactionPanel({ tableId, transactions, pageSize = 25,
 
   return (
     <div data-testid={tableId + '-section'}>
-      <div className="card panel-card">
+      <div className={'card panel-card' + (showMore ? ' filters-open' : '')} data-testid={tableId + '-panel'}>
         <div className="toolbar-row">
           <div className="search-wrap">
             <Icon name="search" size={16} />
@@ -75,7 +76,7 @@ export default function TransactionPanel({ tableId, transactions, pageSize = 25,
               </button>
             ))}
           </div>
-          <select className="select" style={{ flex: '0 1 170px' }} data-testid={'tx-status-' + tableId} aria-label="Filter by status" value={filters.status} onChange={(e) => update({ status: e.target.value })}>
+          <select className="select tx-advanced" style={{ flex: '0 1 170px' }} data-testid={'tx-status-' + tableId} aria-label="Filter by status" value={filters.status} onChange={(e) => update({ status: e.target.value })}>
             <option value="all">All statuses</option>
             <option value="auto">Auto</option>
             <option value="rule">By rule</option>
@@ -84,8 +85,11 @@ export default function TransactionPanel({ tableId, transactions, pageSize = 25,
             <option value="needs_review">Needs review</option>
             <option value="uncategorized">Uncategorized</option>
           </select>
+          <button type="button" className="btn secondary sm mobile-filter-toggle" data-testid={'tx-more-' + tableId} aria-expanded={showMore} onClick={() => setShowMore((v) => !v)}>
+            <Icon name="filter" size={15} /> {showMore ? 'Hide filters' : 'More filters'}
+          </button>
         </div>
-        <div className="toolbar-row">
+        <div className="toolbar-row tx-advanced">
           <label className="field-inline">From <input type="date" className="input" data-testid={'tx-from-' + tableId} value={filters.from} onChange={(e) => update({ from: e.target.value })} /></label>
           <label className="field-inline">To <input type="date" className="input" data-testid={'tx-to-' + tableId} value={filters.to} onChange={(e) => update({ to: e.target.value })} /></label>
           {hasActiveFilters(filters) ? (

@@ -83,4 +83,9 @@
 - UX-08: removed duplicate single-month reports callout; `.report-chart-grid` `align-items:start`; R19 asserts the hint appears once.
 - E2E 24/24 pass; UX issue list updated (6 open issues remain).
 
+## 2027-01-01 — UX review fix UX-03: mobile transaction filters
+- `src/components/TransactionPanel.jsx`: added `More filters` toggle on phones; status select and From/To row marked `.tx-advanced`, hidden by default at ≤640px and revealed when expanded. Search, category and direction remain visible.
+- `src/theme.css`: mobile-only toggle/expansion styles; desktop layout unchanged.
+- R21 asserts advanced filters collapsed by default, revealed on toggle, collapsed again. E2E 24/24 pass; UX issue list updated (5 open).
+
 (End of run log.)

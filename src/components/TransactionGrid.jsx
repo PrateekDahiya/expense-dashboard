@@ -183,7 +183,7 @@ export default function TransactionGrid({ tableId, rows, pageSize = 25, height =
     { colId: 'debit', headerName: 'Debit', field: 'debit', width: 102, filter: 'agNumberColumnFilter', filterParams: { buttons: ['reset'] }, cellRenderer: DebitCell, cellClass: 'numeric-cell', headerClass: 'numeric-header' },
     { colId: 'credit', headerName: 'Credit', field: 'credit', width: 102, filter: 'agNumberColumnFilter', filterParams: { buttons: ['reset'] }, cellRenderer: CreditCell, cellClass: 'numeric-cell', headerClass: 'numeric-header' },
     {
-      colId: 'category', headerName: 'Category', flex: 1.2, minWidth: 178, filter: 'agTextColumnFilter',
+      colId: 'category', headerName: 'Category', flex: 1.2, minWidth: 210, filter: 'agTextColumnFilter',
       filterParams: { buttons: ['reset'] },
       filterValueGetter: (p) => {
         if (!p.data) return '';

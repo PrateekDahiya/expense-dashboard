@@ -24,6 +24,12 @@ function triggerLabel(selected) {
   return selected.length + ' months';
 }
 
+function shortTriggerLabel(selected) {
+  if (!selected.length) return 'No months';
+  if (selected.length === 1) return shortMonth(selected[0]) + ' ' + selected[0].slice(0, 4);
+  return selected.length + ' mo';
+}
+
 function MonthFilter() {
   const { months, selectedMonths, commit, showToast } = useApp();
   const [open, setOpen] = useState(false);
@@ -85,6 +91,7 @@ function MonthFilter() {
       >
         <Icon name="calendar" size={16} />
         <span className="month-trigger-label">{triggerLabel(selectedMonths)}</span>
+        <span className="month-trigger-short">{shortTriggerLabel(selectedMonths)}</span>
         {pendingSelected > 0 ? <span className="dot-pending" title={pendingSelected + ' pending in selected months'} /> : null}
         <span className="chevron"><Icon name="chevronDown" size={15} /></span>
       </button>

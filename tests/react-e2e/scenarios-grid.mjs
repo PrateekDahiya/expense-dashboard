@@ -48,6 +48,16 @@ test('R08', 'AG Grid: sorting, column filters, number filter, pagination/page si
   assertEq(await page.locator('[data-testid="tx-meta-transactions"] strong').first().innerText(), '28', 'tx meta visible 28');
   assertEq(await page.locator('.ag-center-cols-container .ag-row.row-pending').count(), 2, 'two needs-review rows styled');
   assertEq(await page.locator('.ag-center-cols-container .ag-row.row-uncat').count(), 1, 'one uncategorized row styled');
+  const gridTextLayout = await page.evaluate(() => {
+    const suggestions = Array.from(document.querySelectorAll('[data-testid="transactions-grid"] .cell-cat .small'));
+    const orig = document.querySelector('[data-testid="transactions-grid"] .cell-orig');
+    return {
+      suggestionOverflow: suggestions.some((el) => el.scrollWidth > el.clientWidth + 1),
+      origHeight: orig ? orig.getBoundingClientRect().height : 0
+    };
+  });
+  assert(!gridTextLayout.suggestionOverflow, 'category suggestion text is not clipped horizontally');
+  assert(gridTextLayout.origHeight >= 22, `Original button hit area is at least 22px high (got ${gridTextLayout.origHeight})`);
 
   // Pagination via UI next/previous
   await page.click('.ag-paging-button[aria-label="Next Page"]');

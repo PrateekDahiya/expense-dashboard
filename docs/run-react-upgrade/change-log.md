@@ -76,4 +76,11 @@
 - **U-05 chart markers:** fixed `formatINRShort` in `js/utils.js` so paise values format as k (<1L), L (<1Cr), Cr (≥1Cr) with correct thresholds/divisors (previously ₹94.3k displayed as ₹94.3L). Applies to Dashboard and Reports axes. Added `tests/unit/format.test.mjs` and R01 axis tick assertions.
 - **U-06 toast spam:** added `src/lib/toastConfig.js` (`important` default / `all` / `off`; override by `?toasts=` or `window.FINLENS_TOAST_MODE`). `store.showToast` now suppresses minor notifications and allows errors + `priority='main'` calls (imports, exports/PDF, backup/restore, statement delete, clear, sample load, data-changing rule/delete warnings). R17/R18 verify theme/compact are silent by default and `?toasts=all` re-enables them; README documents the config.
 
+## 2027-01-01 — UX review fixes (UX-01, UX-02, UX-06, UX-08)
+- UX-01: AG Grid Category column minWidth 210; `.ag-theme-finlens .cell-cat` badge/text/suggestion wrap with `overflow-wrap:anywhere`; R08 asserts no horizontal clipping.
+- UX-02: `.cell-orig` min-height 24px + padding; `.toast-close` 24×24 target; R08 asserts button height ≥22px.
+- UX-06: mobile month filter trigger shows short label (`Dec 2025` / `2 mo`) with max-width 126px; long label hidden only at phone breakpoint; R21 asserts it.
+- UX-08: removed duplicate single-month reports callout; `.report-chart-grid` `align-items:start`; R19 asserts the hint appears once.
+- E2E 24/24 pass; UX issue list updated (6 open issues remain).
+
 (End of run log.)

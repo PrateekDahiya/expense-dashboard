@@ -500,6 +500,7 @@ test('R19', 'Hash routing: all tabs update hash, refresh keeps tab, deep links, 
   await waitState(page, () => window.FinLens.react && window.FinLens.react.getState && window.FinLens.react.getState() && !!document.querySelector('[data-testid="reports-kpis"]'));
   assertEq(await page.evaluate(() => window.location.hash), '#/reports', 'deep link reports');
   assertEq((await page.locator('.topbar-title h1').innerText()).trim(), 'Monthly Reports', 'deep link title');
+  assertEq(await page.locator('[data-testid="view-root"]').getByText('Add a second month to unlock comparisons.').count(), 1, 'single-month reports hint shown only once');
 
   await page.goto(t.baseUrl + '/#/not-a-view', { waitUntil: 'load' });
   await waitDashboardReady(page);

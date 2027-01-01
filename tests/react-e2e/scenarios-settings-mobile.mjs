@@ -132,6 +132,9 @@ test('R21', 'Mobile 390x844: drawer navigation, stacked cards, no page overflow,
   await page.waitForTimeout(350);
   await noHorizontalOverflow(page, 'dashboard mobile');
   await statCardsStacked(page);
+  assert(await page.locator('.month-trigger-short').isVisible(), 'mobile: compact month label visible');
+  assertEq((await page.locator('.month-trigger-short').innerText()).trim(), 'Dec 2025', 'mobile: short month label text');
+  assert(!(await page.locator('.month-trigger-label').isVisible()), 'mobile: long month label hidden');
   await t.screenshot('r21-mobile-dashboard.png');
 
   const closedBox = await page.locator('[data-testid="sidebar"]').boundingBox();

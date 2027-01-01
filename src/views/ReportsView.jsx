@@ -226,8 +226,6 @@ export default function ReportsView() {
         </div>
       </div>
 
-      {oneMonth ? <div className="callout info mt-2"><Icon name="info" size={16} /><div><strong>Add a second month to unlock comparisons.</strong></div></div> : null}
-
       {drill ? <DrillModal drill={drill} onClose={() => setDrill(null)} onOpenTransactions={() => {}} onViewOriginal={setOriginalTxn} /> : null}
       {originalTxn ? <NarrationModal txn={originalTxn} onClose={() => setOriginalTxn(null)} /> : null}
     </div>

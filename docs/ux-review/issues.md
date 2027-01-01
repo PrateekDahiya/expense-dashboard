@@ -12,8 +12,8 @@ Issues found during the 2026-01-01 UX review. Status values: **Open** (not start
 | UX-06 | Low | Global topbar — mobile | Page title truncates heavily on mobile (`Transactions…`, `Monthly Re…`, `Categories…`) because month filter + theme + upload buttons take width | `22-mobile-transactions.png`, `23-mobile-categories.png`, `24-mobile-reports.png` | Shorten month label on phones (e.g. `Dec 2025`), or hide the theme icon under a menu, or allow title min-width/wrap | **Closed** — mobile trigger shows short label (`Dec 2025` / `2 mo`) and max-width 126px; R21 asserts short label visible and long label hidden |
 | UX-07 | Low | Categories & Rules | Long 26-card list has no search/filter/jump; hard to find a category, especially on mobile | `07-categories-light.png`, `23-mobile-categories.png` | Add search/filter or group into Built-in expenses / Income / Excluded, with custom categories first | **Closed** — added category search box + result count + clear button + no-match state; R06 asserts filtering and clear |
 | UX-08 | Low | Reports — single month | Duplicate “Add a second month to unlock comparisons.” message (At a Glance + bottom callout) and large empty At a Glance card area | `08-reports-light.png`, `24-mobile-reports.png` | Show the message once near the header; reduce/empty-state At a Glance height or pair it better in the grid | **Closed** — removed duplicate bottom callout and set report chart grid `align-items:start`; R19 asserts the hint appears once |
-| UX-09 | Low | Notifications | Main toast stack still overlays bottom-right pagination/actions/rows (seen covering pager in Transactions/Dashboard and upload action bar). Minor toasts were reduced by default in U-06, but important toasts can still overlap content | `03-transactions-light.png`, `02-dashboard-light-full.png`, `06-upload-preview.png` | Add bottom offset while sticky bars are present, or move to top-center / auto-dismiss sooner | Open |
-| UX-10 | Low | Reports — category trend chart | ~15-category legend wraps into dense multi-line rows on mobile | `24-mobile-reports.png` | Show top categories + Other, collapse legend behind a toggle, or make legend scrollable on small screens | Open |
+| UX-09 | Low | Notifications | Main toast stack still overlays bottom-right pagination/actions/rows (seen covering pager in Transactions/Dashboard and upload action bar). Minor toasts were reduced by default in U-06, but important toasts can still overlap content | `03-transactions-light.png`, `02-dashboard-light-full.png`, `06-upload-preview.png` | Add bottom offset while sticky bars are present, or move to top-center / auto-dismiss sooner | **Closed** — toasts moved to top-right below the floating topbar (mobile top 78px), so they no longer cover pagination, sticky upload actions or table rows |
+| UX-10 | Low | Reports — category trend chart | ~15-category legend wraps into dense multi-line rows on mobile | `24-mobile-reports.png` | Show top categories + Other, collapse legend behind a toggle, or make legend scrollable on small screens | **Closed** — on ≤640px the legend filters to the top 7 categories plus Pending; subtitle notes mobile legend behavior; all segments remain hoverable/clickable |
 
 ## Closed issues
 
@@ -25,7 +25,9 @@ Issues found during the 2026-01-01 UX review. Status values: **Open** (not start
 - **UX-04** — Mobile reports tables: scroll hints + sticky first column + focusable scroll region; R21 checks hints.
 - **UX-05** — Mobile settings statements: scroll hint + sticky first column; R21 checks hint.
 - **UX-07** — Categories: search box (`category-search`) filters cards and shows count/clear/no-match state; R06 covers filtering/clearing.
-- Remaining **Open** issues: UX-09 (toast overlay), UX-10 (mobile category legend).
+- **UX-09** — Toast stack moved to top-right below the topbar (mobile top 78px) instead of bottom-right over pagination/actions.
+- **UX-10** — Reports category trend legend on phones filters to top 7 categories + Pending (all segments still interactive); subtitle updated.
+- **All 10 UX review issues are now closed.**
 
 ## Picking an issue
 

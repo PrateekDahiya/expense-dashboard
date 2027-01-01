@@ -20,5 +20,5 @@ Separate UX review documentation for the React app. The goal is to inspect every
 ## Status
 
 - Review completed on 2026-01-01 (screenshots stored locally under git-ignored `test-results/ux-review/`); screenshots were re-captured after the U-08 modern finance-platform UI refresh.
-- **2 open UX issues** remain in [issues.md](issues.md) (UX-09 toast overlay, UX-10 mobile category legend); UX-01/02/03/04/05/06/07/08 were fixed with regression checks. None are blocking data correctness/functionality.
+- **All 10 UX review issues** in [issues.md](issues.md) are closed (UX-01…UX-10) with fixes and regression checks/evidence; none were blocking data correctness/functionality.
 - No horizontal page overflow or console errors were found at 1440×950 or 390×844 across all six views; all 24 React E2E scenarios pass (with hover check added).

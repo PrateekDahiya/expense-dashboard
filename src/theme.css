@@ -718,7 +718,7 @@ details.card > summary { cursor: pointer; font-size: 13px; font-weight: 600; col
 .rule-builder-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .form-grid .span-2 { grid-column: span 2; }
-.toast-root { position: fixed; right: 18px; bottom: 18px; z-index: 200; display: flex; flex-direction: column; gap: 8px; max-width: min(390px, calc(100vw - 32px)); pointer-events: none; }
+.toast-root { position: fixed; right: 20px; top: 84px; bottom: auto; z-index: 200; display: flex; flex-direction: column; gap: 8px; max-width: min(390px, calc(100vw - 32px)); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--ink); color: var(--surface); box-shadow: var(--shadow-lg); font-size: 12.5px; line-height: 1.45; animation: toastIn 0.18s ease both; }
 [data-theme="dark"] .toast { background: #e8f1ff; color: #0b1b33; }
 .toast.success .icon { color: #34d399; }
@@ -839,7 +839,7 @@ details.card > summary { cursor: pointer; font-size: 13px; font-weight: 600; col
   .modal-head { padding: 15px 15px 8px; }
   .modal-body { padding: 6px 15px 12px; }
   .modal-foot { padding: 11px 15px; }
-  .toast-root { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+  .toast-root { left: 12px; right: 12px; top: 78px; bottom: auto; max-width: none; }
   .toolbar-row .field-inline { flex: 1 1 130px; }
   .toolbar-row .field-inline .input { width: 100%; }
   .table-scroll-hint { display: flex; }

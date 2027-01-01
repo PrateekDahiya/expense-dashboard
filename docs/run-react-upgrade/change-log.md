@@ -103,4 +103,8 @@
 - Refreshed tokens/presentation in `src/theme.css`: neutral canvas with soft radial accents, floating rounded topbar, gradient dashboard hero, uppercase stat labels with larger bold figures, softer 18–24px cards/buttons, refined light/dark palettes and sidebar; removed left stat accent bars in favor of tinted icon tiles.
 - Preserved all data-testids/layout behavior and full functionality; re-ran UX capture (no overflow/clipped text, zero console errors) and `npm run test:all` (122 core + 26 DB + 24 E2E = 172 pass).
 
+## 2027-01-01 — UX review fixes UX-09, UX-10 (all UX issues closed)
+- UX-09: moved `.toast-root` from bottom-right to top-right below the floating topbar (`top:84px`, mobile `top:78px`) so important toasts no longer cover pagination/sticky actions/rows.
+- UX-10: Reports category-trend legend on ≤640px filters to top 7 categories + Pending (all bars still hoverable/clickable); subtitle updated. E2E 24/24 pass.
+
 (End of run log.)

@@ -83,6 +83,9 @@ export default function ReportsView() {
     };
     const cats = trends.categories;
     if (cats.length) {
+      const mobileLegend = typeof window !== 'undefined' && window.innerWidth <= 640;
+      const legendRank = {};
+      cats.slice().sort((a, b) => b.totalPaise - a.totalPaise).forEach((cat, idx) => { legendRank[cat.id] = idx; });
       c.categoryTrends = {
         type: 'bar',
         data: {
@@ -92,7 +95,7 @@ export default function ReportsView() {
         options: {
           responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
           plugins: {
-            legend: { display: true, position: 'bottom', labels: { color: th.ink2, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 10, font: { size: 10, family: 'Poppins' } } },
+            legend: { display: true, position: 'bottom', labels: { color: th.ink2, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 10, font: { size: 10, family: 'Poppins' }, filter: function (item) { if (!mobileLegend) return true; const cat = cats[item.datasetIndex]; return !!cat && (cat.pending || (legendRank[cat.id] || 0) < 7); } } },
             tooltip: baseTooltip(th, (ctx, v) => ' ' + ctx.dataset.label + ': ' + formatINR(v))
           },
           scales: { x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 10.5, family: 'Poppins' } } }, y: { stacked: true, beginAtZero: true, grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
@@ -177,7 +180,7 @@ export default function ReportsView() {
           </div>
         </div>
         <div className="card chart-card span-2">
-          <div className="card-head"><div><h3>Spending by Category</h3><p>Stacked monthly totals. Click a segment for details.</p></div></div>
+          <div className="card-head"><div><h3>Spending by Category</h3><p>Stacked monthly totals. Click a segment for details; on mobile the legend shows the top categories.</p></div></div>
           <ChartCanvas testId="report-category-trends" config={chartMemo.categoryTrends} empty={!chartMemo.categoryTrends} emptyText="No categorized expenses yet." tall title="Click a segment for details" ariaLabel="Stacked bar chart of category spending by month" />
         </div>
       </div>

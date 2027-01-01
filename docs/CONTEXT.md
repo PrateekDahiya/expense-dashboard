@@ -9,6 +9,7 @@ Project documentation, organized into current React documentation and archived p
 | `README.md` | Index of all documentation, grouped by current vs historical |
 | `run-react-upgrade/` | Current project record for the React migration + 7 UI changes (decisions, issue log, test plan/results, change log, final report) |
 | `ux-review/` | Separate UX review docs: `review.md` findings + `issues.md` actionable issue list (`UX-01` …) for follow-up agents |
+| `feature-plans/` | Pre-development plans for backlog features (currently multi-user accounts/admin roles + integrated combined multi-month PDF) |
 | `images/` | Screenshot assets referenced from the root README |
 | `planning/` | Historical pre-React plans/design docs (00–06, 12–15): architecture, data model, parsing, categorization, finance, UI/UX, MySQL backend, copy/upgrade plans |
 | `testing/` | Historical pre-React test plan, issue log and test results (07, 08, 10) |

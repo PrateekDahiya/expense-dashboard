@@ -9,7 +9,7 @@ Use this file to queue changes or bugs **without interrupting the agent**. Add i
 <!--
 Add new items below. Suggested format (freeform is fine too):
 
-- [ ] [U-09] Page / area — what happens now → what should happen instead.
+- [ ] [U-11] Page / area — what happens now → what should happen instead.
       Optional: steps to reproduce, expected result, screenshot filename.
 
 Please don't delete the headings; just add bullets under Open.
@@ -19,13 +19,15 @@ _No open items yet._
 
 ## In progress
 
-_None._
+_Plan: [`docs/feature-plans/user-accounts-and-combined-pdf.md`](docs/feature-plans/user-accounts-and-combined-pdf.md)_
+
+- [ ] [U-09] Users with their own transactions; login, registration, authentication; admin role can manage but cannot access any transactions.
+- [ ] [U-10] Multi-month PDF should be one integrated combined report, not separate monthly reports concatenated.
 
 ## Done
 
 - [x] [U-08] UI felt dated → modern fintech-platform-inspired refresh: neutral canvas with soft radial accents, floating glassy topbar, gradient dashboard hero card, uppercase stat labels, refined rounded cards/buttons, updated light/dark tokens and sidebar styling; functionality/selectors preserved, screenshots/overflow diagnostics rechecked and full test suite green.
 - [x] [U-07] PDF could only be downloaded per month → multi-month selection with all months ready now downloads one combined PDF (`FinLens_Report_2025-11_to_2025-12.pdf`) by merging per-month reports with `pdf-lib`; mixed pending selection still opens the chooser with per-month buttons plus “Download ready months (N)” which combines ready months; single-month gating unchanged. Core `reportFilename` supports arrays; UTIL-02 and R15/R24 cover combined/mixed flows.
-
 - [x] [U-06] Toast messages appeared for every small action (theme, sidebar compact, etc.) → default now shows only **main** notifications (imports, exports/downloads, backup/restore, clear/delete statement, sample load, data-changing rules/delete warnings) plus all errors. Minor confirmations (theme, compact/expand, date order, rule toggle, category add/update, narration copy, etc.) are silent. Configurable for testing via `?toasts=all` / `?toasts=off` query param or `window.FINLENS_TOAST_MODE='all'|'important'|'off'` (default `important`); documented in README and `src/lib/CONTEXT.md`.
 - [x] [U-05] Chart axis markers showed L/Cr for thousands (e.g. ₹94.3L for ₹94.3k) → fixed `formatINRShort` in `js/utils.js` to use k for thousands, L for lakhs, Cr for crores (paise thresholds/divisors correct); applies to Dashboard + Reports chart axes. Added `tests/unit/format.test.mjs` (UTIL-01) and R01 chart-axis assertions.
 - [x] [U-04] UX review kept separate → created `docs/ux-review/` (`README.md`, `CONTEXT.md`, `review.md`, `issues.md`) with desktop light/dark/compact + mobile screenshots, diagnostics and 10 actionable open issues `UX-01`…`UX-10`.

@@ -1,7 +1,7 @@
 ﻿# Final Report — React Upgrade Run (2027-01-01)
 
 ## Verdict
-**GO — complete and verified.** FinLens runs as a React 18 application served by the existing local Node/MySQL backend. All seven requested changes are implemented, tested in a real browser against MySQL, and documented. Final suites: **172 passed, 0 failed, 0 skipped** (122 core + 26 DB + 24 React E2E).
+**GO — complete and verified.** FinLens runs as a React 18 application served by the existing local Node/MySQL backend. All seven requested changes are implemented, tested in a real browser against MySQL, and documented. Final suites: **188 passed, 0 failed, 0 skipped** (125 core + 35 DB + 28 React E2E).
 
 Follow-up dashboard issues **I-10, I-11 and I-12 are fixed and closed** after the user asked to continue:
 - **I-10:** Category-wise Expenses tooltip now reads the dataset value instead of the category index; Rent shows `₹18,000.00 (1 txn)` (Dec) and `₹36,000.00 (2 txns)` (Nov+Dec).
@@ -51,8 +51,8 @@ npm run test:all    # fresh build + all suites: 170 tests
 
 ## Evidence
 - **Test results:** `docs/run-react-upgrade/test-results.md`; summaries in `test-results/{unit,db,react-e2e}-summary.json`; screenshots in `test-results/react-e2e/`.
-- **Important decisions:** `docs/run-react-upgrade/decisions.md` (D1–D23), including React+Vite+AG Grid choice, multi-month aggregation/PDF semantics (D23 merged multi-month PDF), additive schema, simplified-name presentation-only rule, palette/sidebar/compact behavior, test hooks, server-required limitation, and the user-directed hold/resume for follow-up issues.
-- **Issues found/fixed:** `docs/run-react-upgrade/issue-log.md` — 16 entries, all closed with retests:
+- **Important decisions:** `docs/run-react-upgrade/decisions.md` (D1–D26), including React+Vite+AG Grid choice, multi-month aggregation/PDF semantics (D26 integrated combined report), additive schema, simplified-name presentation-only rule, palette/sidebar/compact behavior, test hooks, server-required limitation, multi-user auth/admin isolation (D25), and the user-directed hold/resume for follow-up issues.
+- **Issues found/fixed:** `docs/run-react-upgrade/issue-log.md` — 18 entries, all closed with retests:
   - AG Grid v34 click events (`colId` removed) broke Categorize/Edit/Original until fixed via `column.getColId()`.
   - Desktop hamburger specificity bug; AG Grid clipped description text; password input autofocus.
   - Blank grid on combined zero-row filters → explicit empty overlay.
@@ -62,6 +62,8 @@ npm run test:all    # fresh build + all suites: 170 tests
   - Backlog polish: I-13 compact reconciled chip (replaces always-on banner), I-14 chart axis k/L/Cr unit bug, I-15 toast verbosity config (errors + main actions only by default), I-16 combined multi-month PDF downloads (D23).
   - UX review (separate `docs/ux-review/`): UX-01/02/03/04/05/06/07/08 fixed; 2 minor items remain open (UX-09 toast overlay, UX-10 mobile category legend).
   - Backlog: U-08 modern finance-platform visual refresh (D24) — neutral canvas/radial accents, floating topbar, gradient hero, refined cards/typography/theme tokens; verified with re-captured UX screenshots + full suite.
+  - Accounts/auth (D25/I-17): users/sessions/user_settings + scoped state, scrypt + HttpOnly sessions, setup-admin/login/register/logout, admin-only user management with `/api/state` 403, AuthView/AdminView/sidebar sign-out, legacy data reserved for `dahiyaprateek27@gmail.com`; DB 35, E2E R25–R28.
+  - Combined PDF (D26/I-18): `buildCombinedPdfReport` integrated report replaces pdf-lib merge; CPDF tests + R15.
 - **Visual QA:** reviewed light/dark, compact, multi-month popover, AG Grid, upload/error/password/duplicates, mobile dashboard/drawer/modal; automated R21 asserts no horizontal overflow across all views; harness fails on unexpected console/page errors.
 - **Runtime check:** `/api/health` OK (MySQL 8.0.46, schema v1); served HTML references the current `dist` bundle generated after the follow-up fixes.
 

@@ -8,7 +8,7 @@ Test suites and runners for FinLens. Tests are authoritative proof for core fina
 | --- | --- |
 | `run-tests.mjs` | Core suite entry (`npm test`): loads `tests/unit/*.test.mjs`, runs each test, writes `test-results/unit-summary.json`, exits non-zero on failure |
 | `serve.mjs` | Starts the real Node server against a real MySQL database for browser tests (`startServer`/`startTestServer`, default `finlens_e2e`, port 0); used programmatically by `react-e2e.mjs` and `test:db` helpers |
-| `react-e2e.mjs` | React browser E2E entry (`npm run test:e2e`): ensures generated fixtures, launches system Chrome/Edge, runs scenarios R01–R24 against real server + MySQL `finlens_e2e`, resets state per scenario, writes `test-results/react-e2e-summary.json` and screenshots |
+| `react-e2e.mjs` | React browser E2E entry (`npm run test:e2e`): ensures generated fixtures, launches system Chrome/Edge, runs scenarios R01–R28 against real server + MySQL `finlens_e2e`, resets all E2E data per scenario (auto-registers a regular test user unless `noAuth:true`), writes `test-results/react-e2e-summary.json` and screenshots |
 
 ## Subdirectories
 
@@ -16,7 +16,7 @@ Test suites and runners for FinLens. Tests are authoritative proof for core fina
 | --- | --- |
 | `unit/` | Core Node tests for parsers, categorization, finance/reconciliation, duplicates, exports, description simplification, selection/multi-month and integration (`unit/CONTEXT.md`) |
 | `server/` | MySQL/backend/API/static/security test suite (`server/CONTEXT.md`) |
-| `react-e2e/` | React E2E harness, scenario modules, synthetic fixture generator (`react-e2e/CONTEXT.md`) |
+| `react-e2e/` | React E2E harness, scenario modules (core, grid, upload, months/theme, settings/mobile, auth/admin R25–R28), synthetic fixture generator (`react-e2e/CONTEXT.md`) |
 | `helpers/` | Shared test helpers: UMD core loader and in-memory unit fixtures (`helpers/CONTEXT.md`) |
 
 ## Database safety

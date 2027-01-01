@@ -54,6 +54,10 @@
 | R22 | Server required: file:// and offline route abort show connection panel; Retry recovers; save failure leaves state and modal intact |
 | R23 | Simplified names: Zomato/Zepto examples from sample/upload display simplified in grid, pending panel, recent, drill/edit modal; View original shows exact raw; column filter/search find by raw reference; state.description remains original; CSV/Excel include both columns |
 | R24 | Multi-select + AG Grid combined: select 2 months, filter/sort grid, edit category persists, pending count across selection, PDF chooser per month |
+| R25 | First-run admin setup, admin-only shell (no financial UI/data), `/api/state` forbidden for admin, logout/login |
+| R26 | Register user A + add data; user B gets isolated empty workspace; switching back to A restores A data |
+| R27 | Admin creates user, resets password, disables/enables, deletes user; self and last-admin guards shown |
+| R28 | Mobile 390×844 auth screens usable without overflow; admin table contained scrolling |
 
 ## Commands
 

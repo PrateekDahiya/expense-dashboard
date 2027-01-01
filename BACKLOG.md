@@ -19,13 +19,12 @@ _No open items yet._
 
 ## In progress
 
-_Plan: [`docs/feature-plans/user-accounts-and-combined-pdf.md`](docs/feature-plans/user-accounts-and-combined-pdf.md)_
-
-- [ ] [U-09] Users with their own transactions; login, registration, authentication; admin role can manage but cannot access any transactions.
-- [ ] [U-10] Multi-month PDF should be one integrated combined report, not separate monthly reports concatenated.
+_None._
 
 ## Done
 
+- [x] [U-10] Multi-month PDF should be one integrated combined report → added core `buildCombinedPdfReport` producing one integrated PDF (combined overview, month-by-month totals, category matrix, rent/tiffin/income/reconciliation, combined transaction history with Month column), replaced pdf-lib merge in downloads, removed pdf-lib, added CPDF unit tests + updated R15; `FinLens_Report_<oldest>_to_<newest>.pdf`.
+- [x] [U-09] Multi-user accounts/auth/admin roles → added users/sessions/user_settings + scoped state tables, login/register/logout/me, one-time admin setup, admin user management (no financial data access, `/api/state` 403), sidebar user card/sign-out, AuthView/AdminView, legacy state reserved/claimed for `dahiyaprateek27@gmail.com`; DB tests 35, E2E R25–R28.
 - [x] [U-08] UI felt dated → modern fintech-platform-inspired refresh: neutral canvas with soft radial accents, floating glassy topbar, gradient dashboard hero card, uppercase stat labels, refined rounded cards/buttons, updated light/dark tokens and sidebar styling; functionality/selectors preserved, screenshots/overflow diagnostics rechecked and full test suite green.
 - [x] [U-07] PDF could only be downloaded per month → multi-month selection with all months ready now downloads one combined PDF (`FinLens_Report_2025-11_to_2025-12.pdf`) by merging per-month reports with `pdf-lib`; mixed pending selection still opens the chooser with per-month buttons plus “Download ready months (N)” which combines ready months; single-month gating unchanged. Core `reportFilename` supports arrays; UTIL-02 and R15/R24 cover combined/mixed flows.
 - [x] [U-06] Toast messages appeared for every small action (theme, sidebar compact, etc.) → default now shows only **main** notifications (imports, exports/downloads, backup/restore, clear/delete statement, sample load, data-changing rules/delete warnings) plus all errors. Minor confirmations (theme, compact/expand, date order, rule toggle, category add/update, narration copy, etc.) are silent. Configurable for testing via `?toasts=all` / `?toasts=off` query param or `window.FINLENS_TOAST_MODE='all'|'important'|'off'` (default `important`); documented in README and `src/lib/CONTEXT.md`.

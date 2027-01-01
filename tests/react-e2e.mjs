@@ -10,6 +10,7 @@ import '../tests/react-e2e/scenarios-grid.mjs';
 import '../tests/react-e2e/scenarios-upload.mjs';
 import '../tests/react-e2e/scenarios-months-theme.mjs';
 import '../tests/react-e2e/scenarios-settings-mobile.mjs';
+import '../tests/react-e2e/scenarios-auth.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright-core');

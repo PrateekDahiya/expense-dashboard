@@ -107,4 +107,11 @@
 - UX-09: moved `.toast-root` from bottom-right to top-right below the floating topbar (`top:84px`, mobile `top:78px`) so important toasts no longer cover pagination/sticky actions/rows.
 - UX-10: Reports category-trend legend on ≤640px filters to top 7 categories + Pending (all bars still hoverable/clickable); subtitle updated. E2E 24/24 pass.
 
+## 2027-01-01 — Backlog U-09/U-10: multi-user auth/admin accounts + integrated combined PDF
+- Planned first in `docs/feature-plans/user-accounts-and-combined-pdf.md` (revised to reserve/claim existing runtime data specifically for `dahiyaprateek27@gmail.com`).
+- **U-09 backend:** new `server/auth.mjs` (scrypt password hashing, hashed opaque sessions + HttpOnly cookie, auth/admin APIs, user management, legacy claim), additive `users`/`user_sessions`/`user_settings` + nullable `user_id` schema migration in `server/db.mjs`, user-scoped state functions and auth-gated `/api/state` + `/api/auth/*` + `/api/admin/users*` in `server/app.mjs`, test reset hooks in `server/db.mjs`/`tests/serve.mjs`; DB tests extended to 35.
+- **U-09 frontend:** `src/api.js`, `src/store.jsx` auth lifecycle, new `AuthView.jsx` (setup-admin/login/register) and `AdminView.jsx` admin-only shell, sidebar user card/sign out, responsive light/dark styling, React E2E auth scenarios R25–R28 + auto-registered test user in harness.
+- **U-10:** new `buildCombinedPdfReport` integrated multi-month PDF + download wiring, removed `pdf-lib` merge/dependency, CPDF unit tests + updated R15.
+- **Verification:** `npm run test:all` → core 125, DB 35, React E2E 28 (188 passed, 0 failed). Runtime `finlens` data preserved; existing rows remain unowned until `dahiyaprateek27@gmail.com` is created.
+
 (End of run log.)

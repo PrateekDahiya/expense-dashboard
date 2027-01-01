@@ -3,10 +3,10 @@
 ## Final runs (2027-01-01, fresh production build, including dashboard follow-up fixes I-10/I-11/I-12)
 | Suite | Command | Result |
 | --- | --- | --- |
-| Core unit/integration/export | `npm test` | **122 passed**, 0 failed, 0 skipped |
-| MySQL backend (`finlens_test`) | `npm run test:db` | **26 passed**, 0 failed, 0 skipped |
-| Build + React browser E2E (`finlens_e2e`) | `npm run test:e2e` | **24 passed**, 0 failed, 0 skipped (~55 s) |
-| All suites (fresh build) | `npm run test:all` | **172 passed**, 0 failed, 0 skipped |
+| Core unit/integration/export | `npm test` | **125 passed**, 0 failed, 0 skipped |
+| MySQL backend (`finlens_test`) | `npm run test:db` | **35 passed**, 0 failed, 0 skipped |
+| Build + React browser E2E (`finlens_e2e`) | `npm run test:e2e` | **28 passed**, 0 failed, 0 skipped |
+| All suites (fresh build) | `npm run test:all` | **188 passed**, 0 failed, 0 skipped |
 
 Artifacts:
 - `test-results/unit-summary.json`
@@ -34,7 +34,7 @@ Build: `vite build` succeeds. Output: `dist/index.html` (1.66 kB), CSS 58.48 kB 
 | R12 | Password PDF prompt/empty/wrong/correct/import; password absent from state/API/storage/DOM/requests/console | PASS |
 | R13 | Duplicate re-upload excluded by default, import disabled, Include override, cancel safe | PASS |
 | R14 | Month multi-select custom popover, last-month guard, combined totals + category tooltip (`Rent ₹36,000.00 (2 txns)`), Reports restriction, combined transactions, multi-month CSV, PDF chooser, reload persistence, keyboard/outside click | PASS |
-| R15 | PDF pending gate, resolve all, valid single PDF, combined multi-month PDF download (`FinLens_Report_2025-11_to_2025-12.pdf`, merged pages, no chooser when all ready) | PASS |
+| R15 | PDF pending gate, resolve all, valid single PDF, integrated combined multi-month PDF download (`FinLens_Report_2025-11_to_2025-12.pdf`, combined title/months/footer/pages via pdfjs, no chooser when all ready) | PASS |
 | R16 | CSV/Excel exports single + multi-month (dashboard/transactions), Simplified Name/Channel columns | PASS |
 | R17 | Light/dark/system app + sidebar + grid theming, persistence, compact in both themes, default toast suppression + `?toasts=all` override | PASS |
 | R18 | No hamburger docked at 1440/1024; compact rail 76px + labels/tooltips/badge/persistence; mobile 268px labelled drawer despite compact pref | PASS |
@@ -43,7 +43,11 @@ Build: `vite build` succeeds. Output: `dist/index.html` (1.66 kB), CSS 58.48 kB 
 | R21 | Mobile 390×844 drawer/stacking/no page overflow/contained grid scrolling/month filter/modal usable | PASS |
 | R22 | API unreachable connection panel, Retry recovery, failed save keeps modal/state and retry succeeds | PASS |
 | R23 | Simplified names in grid/pending/recent/edit/drill, original modal exact, search + column filter by raw, state immutable, CSV/Excel both columns | PASS |
-| R24 | 2-month selection + AG Grid sort/main+column filter/edit persists/reload, pending across selection, PDF chooser | PASS |
+| R24 | 2-month selection + AG Grid sort/main+column filter/edit persists/reload, pending across selection, mixed-pending PDF chooser + ready-months button | PASS |
+| R25 | First-run admin setup, admin-only shell (no financial UI), `/api/state` 403 for admin, logout/login | PASS |
+| R26 | Register user A + add data; user B gets isolated empty workspace; switching back to A restores A data | PASS |
+| R27 | Admin creates user, resets password, disables/enables, deletes user; self and last-admin guards | PASS |
+| R28 | Mobile 390×844 auth screens usable without overflow; admin table contained | PASS |
 
 The harness fails any scenario with unexpected console errors or page errors (R22 explicitly allows only the aborted-network console entries).
 
@@ -52,7 +56,7 @@ The first E2E run exposed the bundled-Chart test hook gap and several real UI de
 1. Run 1: 0/24 — bundled `Chart` not global (test hook) + password autofocus + mobile overflow.
 2. Runs 2–4: fixed AG Grid v34 click handler, mobile upload CSS, settings overflow, empty overlay, harness row/ID/async helpers.
 3. Run 5–7: 22/24 → 24/24 after empty-overlay/displayedCount and mobile settings containment fixes.
-4. Final `npm run test:all`: **172/172 passed** after the last build (format/reportFilename unit tests added; 122 core + 26 DB + 24 E2E).
+4. Final `npm run test:all`: **188/188 passed** after the last build (125 core + 35 DB + 28 E2E; includes auth/admin R25–R28 and integrated combined PDF tests).
 
 ## Visual QA checklist
 - [x] Light dashboard + sidebar (`r01-dashboard-light.png`, `r14-combined.png`, `r21-mobile-dashboard.png`)

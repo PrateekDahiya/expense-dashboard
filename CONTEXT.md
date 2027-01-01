@@ -11,7 +11,7 @@ FinLens is a local-first personal finance and bank statement analyzer. A React U
 | `index.html` | Vite entry: mounts `src/main.jsx` and loads classic core modules from `/js/**` plus the PDF font bundle |
 | `src/` | React 18 application (views, components, store, theme, browser helpers) |
 | `js/` | Authoritative UMD core logic: parsers, categorization, finance/reconciliation, exports, storage validation, demo data, description simplification; plus runtime fonts/pdf worker |
-| `server/` | Local Node HTTP server, static serving, `/api/state`, MySQL schema/connection, managed MySQL admin CLI |
+| `server/` | Local Node HTTP server, static serving, auth/sessions/user management, user-scoped `/api/state`, MySQL schema/connection, managed MySQL admin CLI |
 | `tests/` | Core unit/integration tests, MySQL backend tests, and React browser E2E suite |
 | `docs/` | Current documentation: `run-react-upgrade/` project record and `images/` |
 | `dist/` | Generated Vite build (git-ignored). Required at runtime; recreate with `npm run build` |
@@ -23,8 +23,8 @@ FinLens is a local-first personal finance and bank statement analyzer. A React U
 ## Request flow
 
 1. Browser loads `dist/index.html` (built from `index.html`), classic `/js/**` modules, and the React bundle.
-2. React loads state from `/api/state` → local Node server → MySQL `finlens`.
-3. User actions mutate a deep-cloned draft and save through the serialized save-first queue in `src/store.jsx`; UI state updates only after the server confirms.
+2. React checks `/api/auth/me` + `/api/auth/status`: signed-out users get login/register/first-admin setup; admins get user-management only (never `/api/state`); normal users load their user-scoped state from `/api/state` → local Node server → MySQL `finlens`.
+3. User actions mutate a deep-cloned draft and save through the serialized save-first queue in `src/store.jsx`; UI state updates only after the server confirms. Existing legacy data is reserved for `dahiyaprateek27@gmail.com` until that account is created.
 4. Parsing/categorization/finance/export operations call `window.FinLens.*` core modules; browser-only libraries (React, AG Grid, Chart.js, pdfjs-dist, xlsx, jsPDF) come from npm and are bundled by Vite.
 
 ## Conventions and guardrails

@@ -13,15 +13,17 @@ React browser E2E suite internals. The entry point is `tests/react-e2e.mjs` (`np
 | `scenarios-upload.mjs` | R09–R13: CSV/XLSX/PDF upload/import, failing uploads, encrypted PDF password privacy checks, duplicate re-upload override/cancel |
 | `scenarios-months-theme.mjs` | R14–R19: multi-month popover/aggregation/reports/exports/persistence, PDF gating + multi-month chooser, CSV/Excel exports, theme/sidebar/compact persistence, sidebar responsive, hash routing/back-forward |
 | `scenarios-settings-mobile.mjs` | R20–R22: settings/backup/delete/clear, mobile 390×844 layout/grid scroll/month filter/modal, connection panel/Retry and failed-save retry |
+| `scenarios-auth.mjs` | R25–R28 (`noAuth:true`): first-run admin setup + admin-only shell + `/api/state` 403 + logout/login; user A/B workspace isolation; admin user CRUD/reset/disable/enable/delete + self/last-admin guards; mobile auth/admin overflow |
 | `fixtures/` (generated) | Git-ignored runtime-generated CSV/XLSX/PDF files created by `ensureFixtures()` each E2E run |
 
 ## Conventions
 
 - Keep `data-testid` selectors stable when editing `src/**`; prefer API/state assertions (`window.FinLens.grids[tableId]`, `window.FinLens.react.getState()`) for grid state and persisted data.
-- Tests must not depend on runtime `finlens`; `tests/react-e2e.mjs` starts an ephemeral server on `finlens_e2e` and resets state per scenario.
+- Tests must not depend on runtime `finlens`; `tests/react-e2e.mjs` starts an ephemeral server on `finlens_e2e` and calls full test-only `resetState()` per scenario (wipes users + state on `finlens_e2e`).
+- Harness auto-registers a regular test user (`e2e-user@finlens.test`) via `context.request` after creating the browser context so R01–R24 run authenticated; scenarios needing signed-out/first-run state pass `{ noAuth: true }` (R25–R28).
 - Screenshots/summaries write under `test-results/react-e2e/` and `test-results/react-e2e-summary.json` (both git-ignored).
-- Any scenario failure logs a screenshot; unexpected console/page errors fail the scenario except explicitly allowed aborted-network entries in R22.
-- Open known dashboard follow-ups (I-10 tooltip amount, I-11 progress lines, I-12 section margin) are intentionally not asserted by current scenarios; add regression tests when those are fixed.
+- Any scenario failure logs a screenshot; unexpected console/page errors fail the scenario except explicitly allowed aborted-network entries in R22 and expected 401/409 bootstrap/guard responses in auth scenarios.
+- R15 expects the integrated combined multi-month PDF (filename, title, both months, footer, page count); R24 keeps mixed-pending chooser/“Download ready months” coverage.
 
 ## Related docs
 

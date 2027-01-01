@@ -55,8 +55,10 @@ export async function startServer(options = {}) {
     url: started.url,
     pool: started.pool,
     database,
-    resetState: typeof started.resetState === 'function' ? function () { return started.resetState(); } : null,
-    storageInfo: typeof started.storageInfo === 'function' ? function () { return started.storageInfo(); } : null,
+    resetAll: typeof started.resetAll === 'function' ? function () { return started.resetAll(); } : null,
+    resetAllData: typeof started.resetAllData === 'function' ? function () { return started.resetAllData(); } : null,
+    resetState: typeof started.resetState === 'function' ? function (userId) { return started.resetState(userId); } : null,
+    storageInfo: typeof started.storageInfo === 'function' ? function (userId) { return started.storageInfo(userId); } : null,
     close: async function () {
       if (typeof started.close === 'function') await started.close();
     }

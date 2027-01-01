@@ -308,7 +308,12 @@ test('R12', 'Password-protected PDF: prompt, validation, wrong/correct retries, 
   assertNotIncludes(JSON.stringify(st), password, 'state has no correct password');
   assertNotIncludes(JSON.stringify(st), wrongPassword, 'state has no wrong password');
 
-  const dbText = await (await fetch(t.baseUrl + '/api/state')).text();
+  const dbResp = await page.evaluate(async () => {
+    const r = await fetch('/api/state', { credentials: 'same-origin' });
+    return { status: r.status, text: await r.text() };
+  });
+  assertEq(dbResp.status, 200, 'API state requires authenticated session');
+  const dbText = dbResp.text;
   assertIncludes(dbText, '2026-04', 'API persisted April statement');
   assertNotIncludes(dbText, password, 'API/MySQL state has no password');
   assertNotIncludes(dbText, wrongPassword, 'API/MySQL state has no wrong password');

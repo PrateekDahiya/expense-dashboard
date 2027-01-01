@@ -1,6 +1,6 @@
 # Feature Plan — User Accounts + Truly Combined Multi-Month PDF
 
-Status: **Planned, ready to develop** (backlog items U-09, U-10)
+Status: **Implemented & verified** (backlog items U-09, U-10; see final report/test results)
 Date: 2026-01-01
 
 ## 1. Selected backlog items
@@ -20,7 +20,7 @@ Date: 2026-01-01
 5. **Admins manage users:** list (safe fields only), create user/admin, edit name/email/role/status, reset password, enable/disable, delete user. Safety: cannot demote/disable/delete self, cannot remove/demote/disable the last active admin. Deleting a user deletes that user's workspace data (clear confirmation in UI). Registration can be left open; admin can disable accounts.
 6. **Passwords:** Node built-in `crypto.scrypt` + random 16-byte salt, stored as `scrypt$N$r$p$salt$hash`; timing-safe compare; never logged/returned.
 7. **Sessions:** opaque random 32-byte token, only SHA-256 hash stored in `user_sessions`; cookie `finlens_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=7 days`, no `Secure` because local HTTP); expiry checked on every request; logout deletes session; disabled users cannot login/use existing sessions.
-8. **Existing data preservation (runtime `finlens`):** state tables get nullable `user_id`; legacy rows keep `user_id = NULL` until the **first regular user** is created/registers, which atomically claims all legacy rows plus legacy `settings` values into that user's workspace. Admins never claim data. If legacy data exists and no regular user exists yet, it stays untouched (not visible to admin). This preserves the current 2 statements / 122 transactions / 6 rules.
+8. **Existing data preservation (runtime `finlens`):** state tables get nullable `user_id`; legacy rows keep `user_id = NULL` until the account with email **`dahiyaprateek27@gmail.com`** is created (registration or admin-created; normalized case-insensitive match), which atomically claims all legacy rows plus legacy `settings` values into that user's workspace. No other user claims legacy data; admins never claim data. If legacy data exists and that account does not exist yet, it stays untouched (not visible to admin/other users). This preserves the current 2 statements / 122 transactions / 6 rules and moves them to `dahiyaprateek27@gmail.com`.
 9. **Workspace isolation:** every state read/write/reset filters by `user_id`; new user gets default empty state. All state table IDs remain globally unique; user_id is always included in queries/inserts.
 
 ### U-10 integrated multi-month PDF
@@ -45,7 +45,8 @@ New tables:
 
 State tables (`statements`, `transactions`, `custom_categories`, `rules`):
 - Add nullable `user_id VARCHAR(40) NULL` + index `(user_id, ...)`; additive migration checks information_schema (same pattern as existing settings columns). FK `user_id → users(id) ON DELETE CASCADE` where feasible, or explicit delete queries (safer for nullable legacy rows).
-- Keep legacy `settings` table for migration source; read/write uses `user_settings` per user. Legacy `settings` row copied to first regular user's `user_settings` during claim.
+- Keep legacy `settings` table for migration source; read/write uses `user_settings` per user. Legacy `settings` row is copied to `dahiyaprateek27@gmail.com`'s `user_settings` during claim.
+- `server/auth.mjs` defines `LEGACY_OWNER_EMAIL = 'dahiyaprateek27@gmail.com'`; `claimLegacyState(pool, userId, email)` runs inside the user-creation/registration transaction only when normalized email matches and `user_id IS NULL` rows exist. Idempotent (updates where `user_id IS NULL`, then copies legacy settings only if user has no `user_settings` row yet).
 
 Migration order in `ensureSchema`:
 1. Create `users`, `user_sessions`, `user_settings`.
@@ -58,7 +59,7 @@ Migration order in `ensureSchema`:
 New `server/auth.mjs`:
 - Password helpers (`hashPassword`, `verifyPassword`), session token/hash helpers, cookie parse/serialize.
 - `getAuthStatus(pool)`: `{ hasUsers, hasAdmin }`.
-- `createAdmin(pool, input)` (only if no admin), `registerUser(pool, input)` (claims legacy rows for first regular user in a transaction), `authenticate(pool, email, password)`, `createSession(pool, userId)`, `getSessionUser(pool, req)`, `deleteSession(pool, token)`, `touchSession`.
+- `createAdmin(pool, input)` (only if no admin), `registerUser(pool, input)` (creates user and claims legacy rows only for `dahiyaprateek27@gmail.com` in a transaction), `adminCreateUser(pool, input)` (same claim rule when email matches), `authenticate(pool, email, password)`, `createSession(pool, userId)`, `getSessionUser(pool, req)`, `deleteSession(pool, token)`, `touchSession`.
 - Admin user management: `listUsers`, `createUser`, `updateUser`, `resetUserPassword`, `deleteUser`, with validation and last-admin/self guards.
 - Helpers return safe public user shape only: `{ id, name, email, role, status, createdAt, updatedAt, lastLoginAt }` (never password/session).
 
@@ -68,11 +69,11 @@ New `server/auth.mjs`:
 | `GET /api/health` | public | unchanged (no auth/session details) |
 | `GET /api/auth/status` | public | `{ ok, hasUsers, hasAdmin }` |
 | `POST /api/auth/setup-admin` | public, only if no admin | create admin + session cookie; 409 if admin exists |
-| `POST /api/auth/register` | public | create `user` + session cookie; 409 duplicate email; claims legacy rows for first regular user |
+| `POST /api/auth/register` | public | create `user` + session cookie; 409 duplicate email; claims legacy rows only when email is `dahiyaprateek27@gmail.com` |
 | `POST /api/auth/login` | public | validate + create session cookie; generic 401 on bad credentials; 403 disabled |
 | `POST /api/auth/logout` | session (or public) | delete session + clear cookie |
 | `GET /api/auth/me` | session | current safe user or 401 |
-| `GET/POST /api/admin/users` | admin | list/create users (safe fields only) |
+| `GET/POST /api/admin/users` | admin | list/create users (safe fields only); creation claims legacy rows only for `dahiyaprateek27@gmail.com` |
 | `PATCH/DELETE /api/admin/users/:id` | admin | update name/email/role/status/password-reset; delete user + data; self/last-admin guards |
 | `GET/PUT/DELETE /api/state` | active `user` role | 401 unauthenticated, 403 admin, otherwise scoped by `req.user.id` |
 
@@ -120,7 +121,7 @@ Notes:
 
 ## 7. Test & migration plan
 
-1. **DB tests (`finlens_test`):** adapt existing DB-01…DB-26 to authenticated `/api/state` (create regular user + cookie helper); add auth tests: register/login/logout/me, password hash not plaintext, session cookie HttpOnly/expiry, admin setup only once, admin `/api/state` forbidden, second user empty state, isolation across two users, admin user CRUD/self+last-admin guards, disabled login/session rejection, legacy NULL state claim by first regular user (settings copy too), schema migration idempotence.
+1. **DB tests (`finlens_test`):** adapt existing DB-01…DB-26 to authenticated `/api/state` (create regular user + cookie helper); add auth tests: register/login/logout/me, password hash not plaintext, session cookie HttpOnly/expiry, admin setup only once, admin `/api/state` forbidden, second user empty state, isolation across two users, admin user CRUD/self+last-admin guards, disabled login/session rejection, legacy NULL state claimed only by `dahiyaprateek27@gmail.com` (settings copy too; other emails do not claim), schema migration idempotence.
 2. **Core tests:** no change except combined PDF builder tests (`tests/unit/exports.test.mjs` or new `combined-pdf.test.mjs`); keep all existing export/parser/finance tests green.
 3. **React E2E (`finlens_e2e`):** harness auto-registers a regular test user via context request after DB reset unless `noAuth:true`; existing R01–R24 should pass with auth injected. Add scenarios:
    - Auth first-run: setup admin screen, admin login/logout, admin sees users only and no finance nav/state, API `/api/state` 403.
@@ -137,9 +138,16 @@ Notes:
 4. **Update React E2E harness + existing scenarios + new auth/PDF scenarios.**
 5. **Docs, visual check, `npm run test:all`, commit/push.**
 
+## 10. Implementation record
+
+- **U-09 backend:** `server/auth.mjs` (scrypt passwords, hashed session tokens, cookie, users/sessions/user-settings/admin CRUD, legacy claim for `dahiyaprateek27@gmail.com`), additive schema in `server/db.mjs` (`users`, `user_sessions`, `user_settings`, nullable `user_id` + indexes), scoped state APIs + auth/admin routes in `server/app.mjs`, test reset hooks in `tests/serve.mjs`/`server/db.mjs` (`resetAll` on test DBs only). DB-27…DB-35 added; total DB tests 35.
+- **U-09 frontend:** `src/api.js` auth/admin helpers; `src/store.jsx` auth state/bootstrap/logout/role routing; `src/views/AuthView.jsx` (setup-admin, login, register); `src/views/AdminView.jsx` + admin shell (users only, no financial UI/APIs); sidebar user card + sign out; styling in `src/theme.css`. React E2E R25–R28 added; harness auto-registers a normal test user for R01–R24 (opt out via `noAuth:true`).
+- **U-10:** `js/exports.js` `buildCombinedPdfReport` (one integrated combined report: combined overview, month-by-month summary, spending matrix, rent/tiffin/income/reconciliation and combined transaction history); `src/lib/download.js` calls it once and no longer merges with `pdf-lib`; `pdf-lib` dependency removed; `tests/unit/combined-pdf.test.mjs` (CPDF-01…03) + updated R15 E2E.
+- **Verification:** `npm run test:all` = core 125 + DB 35 + React E2E 28 = **188 passed, 0 failed**. Existing runtime `finlens` state preserved with nullable owner; assigned to `dahiyaprateek27@gmail.com` when that account is created.
+
 ## 9. Risks & mitigations
 
-- Existing runtime DB migration: additive columns/tables only; legacy rows claimed atomically by first regular user; verify counts before/after on `finlens` (no reset).
+- Existing runtime DB migration: additive columns/tables only; legacy rows claimed atomically only by `dahiyaprateek27@gmail.com`; verify counts before/after on `finlens` (no reset).
 - Existing E2E/DB tests unauthenticated: central helper adds regular user/session; scenarios that specifically test auth opt out of auto-auth.
 - Admin data leakage: deny `/api/state` for admin server-side + no financial fields in admin APIs/UI; test explicitly.
 - Session/password security: scrypt + hashed opaque session tokens + HttpOnly cookie; no secrets in logs/state.

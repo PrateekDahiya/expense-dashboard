@@ -7,9 +7,9 @@ React 18 single-page UI for FinLens. Vite builds this folder into `dist/assets/*
 | File / dir | Purpose |
 | --- | --- |
 | `main.jsx` | React root; mounts `<AppProvider><App /></AppProvider>` into `#root` |
-| `App.jsx` | App shell: sidebar + topbar + active view, hash routing (`#/dashboard` …), mobile drawer, compact sidebar toggle, connection-aware rendering |
-| `store.jsx` | App context/state, `sanitizeState` (normalizes `selectedMonths`, `sidebarMode`, `theme`, `dateOrder`), serialized save-first `commit` queue, server connect/retry, toasts, theme effect (`data-theme`), connection/error screen |
-| `api.js` | Thin wrappers around `FinLens.storage.loadState` / `saveState` (`GET`/`PUT /api/state`) |
+| `App.jsx` | Top-level switch: auth loading/AuthView when signed out, AdminApp (admin shell + user management only) for role `admin`, otherwise UserShell (sidebar/topbar/views, hash routing, mobile drawer, compact sidebar); exposes `window.FinLens.react.getState()/getUser()` |
+| `store.jsx` | App context: auth state (`authUser`, `authStatus`, `authError`, busy/loading) + login/register/setupAdmin/logout/refreshAuth; admins skip `/api/state`; normal users load user-scoped state; `sanitizeState`; serialized save-first `commit` queue; server connect/retry; toasts; theme effect; connection/auth screens |
+| `api.js` | Same-origin fetch helpers: auth/admin endpoints (`getAuthStatus`, `getMe`, `setupAdmin`, `register`, `login`, `logout`, `listUsers`, `createUser`, `updateUser`, `deleteUser`) + state load/save wrappers (`FinLens.storage` / `/api/state`) with 401/403 distinction |
 | `theme.css` | All application CSS: design tokens (light/dark), shell/sidebar/topbar, cards/forms/tables/modals, charts, AG Grid overrides, responsive breakpoints (compact >960px, mobile drawer ≤960px, phone ≤640px) |
 | `icons.jsx` | lucide-react icon wrapper and `VIEW_ICONS` map |
 | `components/` | Reusable UI pieces (see `components/CONTEXT.md`) |
@@ -18,7 +18,7 @@ React 18 single-page UI for FinLens. Vite builds this folder into `dist/assets/*
 
 ## State and data flow
 
-- `AppProvider` loads state once on mount via `connect()`. While state is null it renders the connection screen; on failure it shows Retry.
+- `AppProvider` first loads `/api/auth/me` + `/api/auth/status`. Signed-out visitors get `AuthView` (one-time setup-admin when no admin exists, login, register); admins get the Admin shell only and never load `/api/state`; normal users load their user-scoped state via `/api/state` (connection failure shows Retry). Logout clears auth/state/storageInfo.
 - `commit(mutator)` deep-clones current state, runs the mutator on a draft, sanitizes, saves to the server, and only then calls `setState`. Calls are serialized through a promise chain. Failed saves show a toast and leave state/modal untouched.
 - `window.FinLens.react.getState()` is kept updated for tests/debugging. `window.FinLens.grids[tableId]` exposes AG Grid APIs.
 - Derived summaries always come from the core module: `window.FinLens.calculations.summarizeSelection(state, state.settings.selectedMonths)`.

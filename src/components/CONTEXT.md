@@ -6,7 +6,7 @@ Reusable React components shared by the views in `src/views/`. They own UI behav
 
 | File | What it does |
 | --- | --- |
-| `Sidebar.jsx` | Primary navigation. Theme-aware desktop sidebar (expanded 252px / compact 76px rail) and mobile off-canvas labelled drawer (268px); pending badge, tooltips/aria labels, compact toggle, close/backdrop controls |
+| `Sidebar.jsx` | Primary navigation for normal users. Theme-aware desktop sidebar (expanded 252px / compact 76px rail) and mobile off-canvas labelled drawer (268px); pending badge, tooltips/aria labels, compact toggle, close/backdrop controls; user card with name/email/role + Sign out (compact avatar/title alongside `.privacy-compact`) |
 | `Topbar.jsx` | Sticky top bar: view title, theme cycle button, Upload shortcut, and inline `MonthFilter` (custom multi-select popover with counts/pending pills, Select all, Latest only, last-month guard, Esc/outside click, ArrowDown open) |
 | `TransactionGrid.jsx` | AG Grid Community wrapper used by Transactions and Dashboard history. Registers modules, builds `themeQuartz` params from CSS variables, defines columns/cell renderers (Date, Description with simplified name + Original button, amounts, Category/source badges, Balance, Ref/UTR, Actions), sorting/column filters/pagination/page sizes, row classes, empty overlay, `window.FinLens.grids[tableId]`, cell-click handling via `e.column.getColId()` (AG Grid 34 API) |
 | `TransactionPanel.jsx` | Main filters above an AG Grid: search, category, direction segmented control, status, from/to dates, Clear filters, active chips, “Showing X of Y” meta; passes filtered rows into `TransactionGrid` and keeps column sort/filter intact |

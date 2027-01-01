@@ -218,10 +218,28 @@ test('R15', 'PDF gating while pending; resolve all pending; download valid PDF; 
   assert(multiStat.size > singleStat.size, `combined PDF is larger than a single month (${multiStat.size} vs ${singleStat.size})`);
   const multiBuf = fs.readFileSync(multiAbs);
   assertIncludes(multiBuf.slice(Math.max(0, multiBuf.length - 64)).toString('latin1'), '%%EOF', 'combined PDF ends with %%EOF');
-  const { PDFDocument } = require('pdf-lib');
-  const singleDoc = await PDFDocument.load(fs.readFileSync(abs));
-  const multiDoc = await PDFDocument.load(multiBuf);
-  assertGreater(multiDoc.getPageCount(), singleDoc.getPageCount(), 'combined PDF has more pages than one month');
+  const pdfjs = require('pdfjs-dist/legacy/build/pdf.js');
+  async function readPdfInfo(buffer) {
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), verbosity: 0 }).promise;
+    const pages = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      const tc = await page.getTextContent();
+      pages.push((tc.items || []).map((it) => it.str).join(' ').replace(/\s+/g, ' ').trim());
+    }
+    const numPages = doc.numPages;
+    await doc.destroy();
+    return { numPages, pages, text: pages.join(' ') };
+  }
+  const singlePdf = await readPdfInfo(fs.readFileSync(abs));
+  const multiPdf = await readPdfInfo(multiBuf);
+  assertGreater(multiPdf.numPages, 1, 'combined PDF has multiple pages');
+  assert(multiPdf.numPages >= singlePdf.numPages, 'combined PDF spans at least as many pages as one month');
+  assertIncludes(multiPdf.text, 'Combined Financial Report', 'combined PDF has combined report title');
+  assertIncludes(multiPdf.text, 'November 2025', 'combined PDF includes November 2025');
+  assertIncludes(multiPdf.text, 'December 2025', 'combined PDF includes December 2025');
+  assertIncludes(multiPdf.text, 'Complete Combined Transaction History', 'combined PDF includes combined transaction history');
+  assertEq(multiPdf.pages.filter((txt) => txt.replace(/\s+/g, '').includes('FinLens·CombinedFinancialReport')).length, multiPdf.numPages, 'combined footer on every page');
   assertMatch(await page.locator('[data-testid="toast-root"]').innerText(), /Reports downloaded · \d+ pages/, 'combined PDF toast with page count');
   assertEq(JSON.stringify((await getState(page)).settings.selectedMonths), JSON.stringify(['2025-12', '2025-11']), 'selection unchanged after exports');
 });
@@ -420,6 +438,9 @@ test('R18', 'Sidebar: no hamburger docked at 1440/1024; compact rail + persisten
   assert(await page.locator('[data-testid="nav-pending-badge"]').isVisible(), 'compact pending badge visible');
   assert(await page.locator('.privacy-compact').isVisible(), 'compact shield footer visible');
   assert(!(await page.locator('.privacy-card').isVisible()), 'compact full privacy card hidden');
+  assert(await page.locator('[data-testid="sidebar-user"] .sidebar-user-avatar').isVisible(), 'compact user avatar visible');
+  assertIncludes(await page.locator('[data-testid="sidebar-user"]').getAttribute('title'), 'E2E User', 'compact user card tooltip title');
+  assert(await page.locator('[data-testid="logout-btn"]').isVisible(), 'compact sign out button visible');
 
   await page.click('[data-testid="nav-categories"]');
   await page.waitForFunction(() => window.location.hash === '#/categories' && !!document.querySelector('.category-grid'), null, { timeout: 5000 });

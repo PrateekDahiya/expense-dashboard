@@ -29,12 +29,18 @@ const admin = await import('../../server/admin.mjs');
 const configMod = await import('../../server/config.mjs');
 const db = await import('../../server/db.mjs');
 const appMod = await import('../../server/app.mjs');
+const authMod = await import('../../server/auth.mjs');
+const cryptoMod = await import('node:crypto');
 
 const ctx = {
   cfg: null,
   dbConfig: null,
   adminPool: null,
-  app: null
+  app: null,
+  user: null,
+  userCookie: '',
+  adminUser: null,
+  adminCookie: ''
 };
 
 function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
@@ -54,13 +60,119 @@ async function sql(query, params = []) {
 
 async function api(method, apiPath, opts = {}) {
   const init = { method };
-  if (opts.headers) init.headers = opts.headers;
+  const headers = Object.assign({}, opts.headers || {});
+  if (opts.cookie) headers.Cookie = opts.cookie;
+  else if (opts.auth !== false && ctx.userCookie) headers.Cookie = ctx.userCookie;
+  if (Object.keys(headers).length > 0) init.headers = headers;
   if (opts.body !== undefined) init.body = opts.body;
   const res = await fetch(ctx.app.url + apiPath, init);
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch (e) { /* not json */ }
   return { status: res.status, headers: res.headers, text, json };
+}
+
+function setCookiesFrom(res) {
+  if (res.headers && typeof res.headers.getSetCookie === 'function') {
+    const list = res.headers.getSetCookie();
+    if (Array.isArray(list) && list.length) return list;
+  }
+  const single = res.headers && typeof res.headers.get === 'function' ? res.headers.get('set-cookie') : null;
+  return single ? [single] : [];
+}
+
+function sessionTokenFrom(res) {
+  const cookies = setCookiesFrom(res);
+  for (const c of cookies) {
+    const first = String(c).split(';')[0];
+    const eq = first.indexOf('=');
+    if (eq > 0 && first.slice(0, eq).trim() === 'finlens_session') return first.slice(eq + 1).trim();
+  }
+  return null;
+}
+
+function sessionCookieFrom(res) {
+  const token = sessionTokenFrom(res);
+  return token ? 'finlens_session=' + token : '';
+}
+
+function jsonPostHeaders(cookie) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (cookie) headers.Cookie = cookie;
+  return headers;
+}
+
+async function registerViaApi(email, options = {}) {
+  const password = options.password || 'TestPass123!';
+  const name = options.name === undefined ? 'DB Test User' : options.name;
+  const res = await api('POST', '/api/auth/register', {
+    auth: false,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password })
+  });
+  return { res, cookie: sessionCookieFrom(res), token: sessionTokenFrom(res), user: res.json && res.json.user };
+}
+
+async function setupAdminViaApi(email, options = {}) {
+  const password = options.password || 'AdminPass123!';
+  const name = options.name === undefined ? 'DB Admin' : options.name;
+  const res = await api('POST', '/api/auth/setup-admin', {
+    auth: false,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password })
+  });
+  return { res, cookie: sessionCookieFrom(res), token: sessionTokenFrom(res), user: res.json && res.json.user };
+}
+
+async function loginViaApi(email, password) {
+  const res = await api('POST', '/api/auth/login', {
+    auth: false,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password })
+  });
+  return { res, cookie: sessionCookieFrom(res), token: sessionTokenFrom(res), user: res.json && res.json.user };
+}
+
+async function resetAllAndClear() {
+  await db.resetAllData(ctx.adminPool);
+  ctx.user = null;
+  ctx.userCookie = '';
+  ctx.adminUser = null;
+  ctx.adminCookie = '';
+}
+
+async function createRegularTestUser() {
+  const reg = await registerViaApi('db-user@example.test', { name: 'DB Test User', password: 'TestPass123!' });
+  assert.equal(reg.res.status, 200, 'register regular user: ' + reg.res.text);
+  assert.ok(reg.cookie, 'register returns session cookie');
+  ctx.user = reg.user;
+  ctx.userCookie = reg.cookie;
+  return reg;
+}
+
+async function insertLegacyStateFixture() {
+  const meta = JSON.stringify({ reportMonth: '2025-10', periodFrom: '2025-10-01', periodTo: '2025-10-31', bankName: 'Legacy Bank', accountLabel: 'Legacy Account', openingBalancePaise: 100000, closingBalancePaise: 50000 });
+  await sql(
+    "INSERT INTO statements (id, user_id, file_name, format, file_size, imported_at, parser, is_sample, report_month, meta, extraction, sort_order) VALUES ('st_legacy_2025_10', NULL, 'legacy-oct-2025.pdf', 'pdf', 4321, '2026-01-01T00:00:00.000Z', 'pdf/legacy', 0, '2025-10', ?, NULL, 0)",
+    [meta]
+  );
+  await sql(
+    "INSERT INTO transactions (id, user_id, statement_id, month_key, date, date_raw, description, debit_paise, credit_paise, balance_paise, balance_raw, reference, raw, category_id, category_source, category_confidence, category_reason, suggested_category_id, clarification_type, status, source, categorized_at, duplicate_suspect, duplicate_of, is_sample, sort_order, balance_for) VALUES ('txn_legacy_2025_10_001', NULL, 'st_legacy_2025_10', '2025-10', '2025-10-05', '05/10/2025', 'Legacy Rent Payment', 50000, 0, 50000, '500.00', 'LEG-1', '{}', 'rent', 'rule', 'high', 'legacy rule', NULL, NULL, 'categorized', 'rule', '2026-01-01T00:00:00.000Z', 0, NULL, 0, 0, 'pdf-col')"
+  );
+  await sql(
+    "INSERT INTO transactions (id, user_id, statement_id, month_key, date, date_raw, description, debit_paise, credit_paise, balance_paise, balance_raw, reference, raw, category_id, category_source, category_confidence, category_reason, suggested_category_id, clarification_type, status, source, categorized_at, duplicate_suspect, duplicate_of, is_sample, sort_order, balance_for) VALUES ('txn_legacy_2025_10_002', NULL, 'st_legacy_2025_10', '2025-10', '2025-10-10', '10/10/2025', 'Legacy Salary Credit', 0, 100000, 150000, '1500.00', 'LEG-2', '{}', 'income', NULL, NULL, NULL, NULL, NULL, 'categorized', 'user', '2026-01-01T00:00:00.000Z', 0, NULL, 0, 1, 'pdf-col')"
+  );
+  await sql(
+    "INSERT INTO custom_categories (id, user_id, name, kind, color, sort_order, description, created_at, sort_index) VALUES ('cat_legacy_fitness', NULL, 'Legacy Fitness', 'expense', '#0ea5e9', 205, 'Legacy category', '2026-01-01T00:00:00.000Z', 0)"
+  );
+  await sql(
+    "INSERT INTO rules (id, user_id, pattern, match_type, direction, category_id, created_at, enabled, sort_index) VALUES ('rule_legacy_rent', NULL, 'LEGACY RENT', 'contains', 'debit', 'rent', '2026-01-01T00:00:00.000Z', 1, 0)"
+  );
+  await sql('DELETE FROM settings WHERE id = 1');
+  await sql(
+    "INSERT INTO settings (id, theme, date_order, active_month, account_label, selected_months, sidebar_mode) VALUES (1, 'dark', 'MDY', '2025-11', 'Legacy Label', ?, 'compact')",
+    [JSON.stringify(['2025-11', '2025-10'])]
+  );
 }
 
 function getState() { return api('GET', '/api/state'); }
@@ -337,6 +449,55 @@ function normalizeState(state) {
   return out;
 }
 
+function buildSecondUserState() {
+  const state = storage.defaultState();
+  state.settings = {
+    theme: 'light',
+    dateOrder: 'MDY',
+    activeMonth: '2025-12',
+    accountLabel: 'Second User Workspace',
+    selectedMonths: ['2025-12'],
+    sidebarMode: 'compact'
+  };
+  state.statements = [{
+    id: 'st_b_2025_12',
+    fileName: 'second-user-dec-2025.pdf',
+    format: 'pdf',
+    fileSize: 2048,
+    importedAt: '2026-01-02T00:00:00.000Z',
+    parser: 'pdf/test',
+    isSample: false,
+    meta: {
+      reportMonth: '2025-12',
+      periodFrom: '2025-12-01',
+      periodTo: '2025-12-31',
+      bankName: 'Second Bank',
+      accountLabel: 'Second Account',
+      openingBalancePaise: 100000,
+      closingBalancePaise: 87655
+    },
+    transactions: [
+      makeTxn({
+        id: 'txn_b_2025_12_001',
+        statementId: 'st_b_2025_12',
+        monthKey: '2025-12',
+        date: '2025-12-05',
+        dateRaw: '05/12/2025',
+        description: 'Second user coffee',
+        debitPaise: 12345,
+        creditPaise: 0,
+        balancePaise: 87655,
+        balanceRaw: '876.55',
+        reference: 'B-REF-1',
+        raw: { user: 'B' },
+        status: 'uncategorized'
+      })
+    ],
+    extraction: null
+  }];
+  return state;
+}
+
 const tests = [];
 function test(id, name, fn, meta = {}) {
   tests.push({ id, name, fn, area: meta.area || 'general' });
@@ -455,19 +616,27 @@ test('DB-04', 'Normalized tables hold expected rows, values, order and schema me
   const [{ c: txnCount }] = await sql('SELECT COUNT(*) AS c FROM transactions');
   const [{ c: catCount }] = await sql('SELECT COUNT(*) AS c FROM custom_categories');
   const [{ c: ruleCount }] = await sql('SELECT COUNT(*) AS c FROM rules');
-  const [{ c: settingsCount }] = await sql('SELECT COUNT(*) AS c FROM settings');
+  const [{ c: settingsCount }] = await sql('SELECT COUNT(*) AS c FROM user_settings WHERE user_id = ?', [ctx.user.id]);
+  const [{ c: legacySettingsCount }] = await sql('SELECT COUNT(*) AS c FROM settings');
   assert.equal(Number(stmtCount), rich.statements.length);
   assert.equal(Number(txnCount), expectedTotalTxns);
   assert.equal(Number(catCount), rich.customCategories.length);
   assert.equal(Number(ruleCount), rich.rules.length);
   assert.equal(Number(settingsCount), 1);
+  assert.equal(Number(legacySettingsCount), 0, 'legacy settings table is not written by user-scoped state writes');
+  const ownedRows = await sql('SELECT COUNT(*) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id = ?) AS txns, (SELECT COUNT(*) FROM custom_categories WHERE user_id = ?) AS cats, (SELECT COUNT(*) FROM rules WHERE user_id = ?) AS rules FROM statements WHERE user_id = ?', [ctx.user.id, ctx.user.id, ctx.user.id, ctx.user.id]);
+  assert.equal(Number(ownedRows[0].stmts), rich.statements.length);
+  assert.equal(Number(ownedRows[0].txns), expectedTotalTxns);
+  assert.equal(Number(ownedRows[0].cats), rich.customCategories.length);
+  assert.equal(Number(ownedRows[0].rules), rich.rules.length);
 
   const metaRow = await sql("SELECT v FROM meta WHERE k = 'schema_version'");
   assert.equal(metaRow.length, 1);
   assert.equal(metaRow[0].v, '1');
 
-  const settingsRows = await sql('SELECT id, theme, date_order, active_month, account_label, updated_at FROM settings WHERE id = 1');
+  const settingsRows = await sql('SELECT user_id, theme, date_order, active_month, account_label, updated_at FROM user_settings WHERE user_id = ?', [ctx.user.id]);
   assert.equal(settingsRows.length, 1);
+  assert.equal(settingsRows[0].user_id, ctx.user.id);
   assert.equal(settingsRows[0].theme, 'dark');
   assert.equal(settingsRows[0].date_order, 'MDY');
   assert.equal(settingsRows[0].active_month, '2025-11');
@@ -661,7 +830,7 @@ test('DB-05', 'Update, reorder and delete round-trip through normalized tables',
   const removedRule = await sql("SELECT COUNT(*) AS c FROM rules WHERE id = 'rule_refund_equals'");
   assert.equal(Number(removedRule[0].c), 0);
 
-  const settingsRows = await sql('SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode FROM settings WHERE id = 1');
+  const settingsRows = await sql('SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode FROM user_settings WHERE user_id = ?', [ctx.user.id]);
   assert.equal(settingsRows[0].theme, 'light');
   assert.equal(settingsRows[0].date_order, 'DMY');
   assert.equal(settingsRows[0].active_month, '2025-10');
@@ -683,10 +852,10 @@ test('DB-06', 'DELETE /api/state resets tables and returns default state', async
   assert.ok(!Number.isNaN(Date.parse(st.updatedAt)));
 
   for (const table of ['statements', 'transactions', 'custom_categories', 'rules']) {
-    const [{ c }] = await sql('SELECT COUNT(*) AS c FROM ' + table);
+    const [{ c }] = await sql('SELECT COUNT(*) AS c FROM ' + table + ' WHERE user_id = ?', [ctx.user.id]);
     assert.equal(Number(c), 0, table + ' must be empty after DELETE');
   }
-  const settingsRows = await sql('SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode FROM settings WHERE id = 1');
+  const settingsRows = await sql('SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode FROM user_settings WHERE user_id = ?', [ctx.user.id]);
   assert.equal(settingsRows.length, 1);
   assert.equal(settingsRows[0].theme, 'system');
   assert.equal(settingsRows[0].date_order, 'DMY');
@@ -1133,7 +1302,7 @@ test('DB-22', 'Admin status reports non-secret managed instance and database inf
   assert.equal(info.database, 'finlens_test');
   assert.match(String(info.serverVersion), /^8\.0\./);
 
-  const storageInfo = await ctx.app.storageInfo();
+  const storageInfo = await ctx.app.storageInfo(ctx.user.id);
   const get = await getState();
   assert.equal(storageInfo.engine, 'mysql');
   assert.equal(storageInfo.database, 'finlens_test');
@@ -1160,7 +1329,7 @@ test('DB-23', 'DB unavailable reports 503 db_unavailable for health and state wi
     assert.ok(!/password/i.test(hText));
     assert.ok(!hText.includes(ctx.cfg.db.password));
 
-    const stateRes = await fetch(app2.url + '/api/state');
+    const stateRes = await fetch(app2.url + '/api/state', { headers: { Cookie: ctx.userCookie } });
     const sText = await stateRes.text();
     assert.ok([500, 503].includes(stateRes.status), 'state failure status ' + stateRes.status);
     const sJson = JSON.parse(sText);
@@ -1240,11 +1409,11 @@ test('DB-25', 'ensureSchema migrates an existing settings table without the new 
   assert.equal(rows[0].selected_months, null);
   assert.equal(rows[0].sidebar_mode, 'expanded');
 
-  const read = await db.readState(ctx.adminPool);
-  assert.equal(read.state.settings.theme, 'light');
+  const read = await db.readState(ctx.adminPool, ctx.user.id);
+  assert.equal(read.state.settings.theme, 'dark', 'user settings are read from user_settings, not legacy settings');
   assert.equal(read.state.settings.dateOrder, 'MDY');
-  assert.equal(read.state.settings.activeMonth, '2025-10');
-  assert.equal(read.state.settings.accountLabel, 'Legacy account label');
+  assert.equal(read.state.settings.activeMonth, '2025-11');
+  assert.equal(read.state.settings.accountLabel, 'HDFC ••••4821 (₹ test profile)');
   assert.deepStrictEqual(read.state.settings.selectedMonths, []);
   assert.equal(read.state.settings.sidebarMode, 'expanded');
 
@@ -1258,7 +1427,7 @@ test('DB-25', 'ensureSchema migrates an existing settings table without the new 
   const [{ c: stmtAfter }] = await sql('SELECT COUNT(*) AS c FROM statements');
   assert.equal(Number(stmtAfter), Number(stmtBefore), 'statements must be preserved by the settings migration');
 
-  await db.resetState(ctx.adminPool);
+  await db.resetState(ctx.adminPool, ctx.user.id);
 }, { area: 'schema' });
 
 test('DB-26', 'New settings fields round-trip through PUT/GET, missing fields default on read/write, DELETE reset restores defaults', async () => {
@@ -1277,7 +1446,7 @@ test('DB-26', 'New settings fields round-trip through PUT/GET, missing fields de
   assert.deepStrictEqual(get.json.state.settings.selectedMonths, ['2025-12', '2025-11']);
   assert.equal(get.json.state.settings.sidebarMode, 'compact');
   assert.deepStrictEqual(get.json.state, normalizeState(state));
-  const stored = await sql('SELECT selected_months, sidebar_mode FROM settings WHERE id = 1');
+  const stored = await sql('SELECT selected_months, sidebar_mode FROM user_settings WHERE user_id = ?', [ctx.user.id]);
   assert.deepStrictEqual(parseJsonColumn(stored[0].selected_months), ['2025-12', '2025-11']);
   assert.equal(stored[0].sidebar_mode, 'compact');
 
@@ -1300,7 +1469,7 @@ test('DB-26', 'New settings fields round-trip through PUT/GET, missing fields de
   const get3 = await getState();
   assert.deepStrictEqual(get3.json.state.settings.selectedMonths, []);
   assert.equal(get3.json.state.settings.sidebarMode, 'expanded');
-  const stored3 = await sql('SELECT selected_months, sidebar_mode FROM settings WHERE id = 1');
+  const stored3 = await sql('SELECT selected_months, sidebar_mode FROM user_settings WHERE user_id = ?', [ctx.user.id]);
   assert.deepStrictEqual(parseJsonColumn(stored3[0].selected_months), []);
   assert.equal(stored3[0].sidebar_mode, 'expanded');
 
@@ -1316,7 +1485,7 @@ test('DB-26', 'New settings fields round-trip through PUT/GET, missing fields de
   // A separate pool reads the same persisted values (not request-cached).
   const readPool = db.createPool(ctx.dbConfig);
   try {
-    const persisted = await db.readState(readPool);
+    const persisted = await db.readState(readPool, ctx.user.id);
     assert.deepStrictEqual(persisted.state.settings.selectedMonths, []);
     assert.equal(persisted.state.settings.sidebarMode, 'compact');
   } finally {
@@ -1342,18 +1511,743 @@ test('DB-26', 'New settings fields round-trip through PUT/GET, missing fields de
   const afterReset = await getState();
   assert.deepStrictEqual(afterReset.json.state.settings.selectedMonths, []);
   assert.equal(afterReset.json.state.settings.sidebarMode, 'expanded');
-  const storedReset = await sql('SELECT selected_months, sidebar_mode FROM settings WHERE id = 1');
+  const storedReset = await sql('SELECT selected_months, sidebar_mode FROM user_settings WHERE user_id = ?', [ctx.user.id]);
   assert.deepStrictEqual(parseJsonColumn(storedReset[0].selected_months), []);
   assert.equal(storedReset[0].sidebar_mode, 'expanded');
   const resetPool = db.createPool(ctx.dbConfig);
   try {
-    const persistedReset = await db.readState(resetPool);
+    const persistedReset = await db.readState(resetPool, ctx.user.id);
     assert.deepStrictEqual(persistedReset.state.settings.selectedMonths, []);
     assert.equal(persistedReset.state.settings.sidebarMode, 'expanded');
   } finally {
     await resetPool.end();
   }
 }, { area: 'persistence' });
+
+test('DB-27', 'Auth status, bootstrap admin only once, register/login/logout/me, duplicate email and generic login errors', async () => {
+  await resetAllAndClear();
+
+  const status0 = await api('GET', '/api/auth/status', { auth: false });
+  assert.equal(status0.status, 200);
+  assert.equal(status0.json.ok, true);
+  assert.equal(status0.json.hasUsers, false);
+  assert.equal(status0.json.hasAdmin, false);
+
+  const me0 = await api('GET', '/api/auth/me', { auth: false });
+  assert.equal(me0.status, 401);
+  assert.equal(me0.json.error.code, 'unauthenticated');
+  const state0 = await api('GET', '/api/state', { auth: false });
+  assert.equal(state0.status, 401);
+  assert.equal(state0.json.error.code, 'unauthenticated');
+  const put0 = await api('PUT', '/api/state', { auth: false, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: storage.defaultState() }) });
+  assert.equal(put0.status, 401);
+  const del0 = await api('DELETE', '/api/state', { auth: false });
+  assert.equal(del0.status, 401);
+
+  const reg = await registerViaApi('Alice@Example.Test', { name: 'Alice', password: 'UserPass123!' });
+  assert.equal(reg.res.status, 200, reg.res.text);
+  assert.equal(reg.res.json.ok, true);
+  assert.equal(reg.res.json.user.role, 'user');
+  assert.equal(reg.res.json.user.status, 'active');
+  assert.equal(reg.res.json.user.email, 'alice@example.test');
+  assert.ok(reg.cookie && reg.token);
+  assert.ok(!reg.res.text.includes('password'));
+  assert.ok(!reg.res.text.includes('scrypt'));
+
+  const status1 = await api('GET', '/api/auth/status', { auth: false });
+  assert.equal(status1.json.hasUsers, true);
+  assert.equal(status1.json.hasAdmin, false);
+
+  const me1 = await api('GET', '/api/auth/me', { auth: false, cookie: reg.cookie });
+  assert.equal(me1.status, 200);
+  assert.equal(me1.json.user.id, reg.user.id);
+  assert.equal(me1.json.user.role, 'user');
+
+  const dup = await registerViaApi('ALICE@example.test', { name: 'Alice Duplicate', password: 'UserPass123!' });
+  assert.equal(dup.res.status, 409, dup.res.text);
+  assert.equal(dup.res.json.ok, false);
+  assert.equal(dup.res.json.error.code, 'duplicate_email');
+
+  const wrongPass = await loginViaApi('alice@example.test', 'WrongPass999!');
+  assert.equal(wrongPass.res.status, 401);
+  assert.equal(wrongPass.res.json.error.code, 'invalid_credentials');
+  const unknownEmail = await loginViaApi('nobody@example.test', 'WrongPass999!');
+  assert.equal(unknownEmail.res.status, 401);
+  assert.equal(unknownEmail.res.json.error.code, 'invalid_credentials');
+  assert.equal(wrongPass.res.json.error.message, unknownEmail.res.json.error.message, 'login errors must not reveal whether the email exists');
+
+  const adm = await setupAdminViaApi('Admin@Example.Test', { name: 'Boss', password: 'AdminPass123!' });
+  assert.equal(adm.res.status, 200, adm.res.text);
+  assert.equal(adm.res.json.user.role, 'admin');
+  assert.equal(adm.res.json.user.email, 'admin@example.test');
+  assert.ok(adm.cookie);
+  const status2 = await api('GET', '/api/auth/status', { auth: false });
+  assert.equal(status2.json.hasUsers, true);
+  assert.equal(status2.json.hasAdmin, true);
+
+  const setupAgain = await setupAdminViaApi('another-admin@example.test', { name: 'Another', password: 'AdminPass456!' });
+  assert.equal(setupAgain.res.status, 409, setupAgain.res.text);
+  assert.equal(setupAgain.res.json.error.code, 'admin_exists');
+
+  const admLogin = await loginViaApi('admin@example.test', 'AdminPass123!');
+  assert.equal(admLogin.res.status, 200, admLogin.res.text);
+  assert.equal(admLogin.res.json.user.role, 'admin');
+  assert.ok(admLogin.cookie && admLogin.cookie !== adm.cookie);
+  const admMe = await api('GET', '/api/auth/me', { auth: false, cookie: admLogin.cookie });
+  assert.equal(admMe.status, 200);
+  assert.equal(admMe.json.user.id, adm.user.id);
+
+  const logout = await api('POST', '/api/auth/logout', { auth: false, cookie: admLogin.cookie });
+  assert.equal(logout.status, 200);
+  assert.equal(logout.json.ok, true);
+  const clearSetCookie = setCookiesFrom(logout).join('; ');
+  assert.match(clearSetCookie, /finlens_session=/);
+  assert.match(clearSetCookie, /Max-Age=0/);
+  const meAfterLogout = await api('GET', '/api/auth/me', { auth: false, cookie: admLogin.cookie });
+  assert.equal(meAfterLogout.status, 401, 'logout deletes the session');
+  const loginAgain = await loginViaApi('admin@example.test', 'AdminPass123!');
+  assert.equal(loginAgain.res.status, 200);
+
+  ctx.user = reg.user;
+  ctx.userCookie = reg.cookie;
+  ctx.adminUser = adm.user;
+  ctx.adminCookie = loginAgain.cookie;
+}, { area: 'auth' });
+
+test('DB-28', 'Registration validation, scrypt password hashing, session cookie attributes, token hashing and expiry', async () => {
+  await resetAllAndClear();
+  const invalidCases = [
+    ['short password', { name: 'Short', email: 'short@example.test', password: '1234567' }],
+    ['long password', { name: 'Long', email: 'long@example.test', password: 'x'.repeat(129) }],
+    ['non-string password', { name: 'Type', email: 'type@example.test', password: 12345678 }],
+    ['bad email', { name: 'Bad Email', email: 'not-an-email', password: 'ValidPass123!' }],
+    ['long name', { name: 'n'.repeat(121), email: 'longname@example.test', password: 'ValidPass123!' }],
+    ['non-string name', { name: 42, email: 'nonstring@example.test', password: 'ValidPass123!' }],
+    ['missing password', { name: 'Missing', email: 'missing@example.test' }]
+  ];
+  for (const [label, body] of invalidCases) {
+    const res = await api('POST', '/api/auth/register', { auth: false, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal(res.status, 400, label + ': ' + res.text);
+    assert.equal(res.json.ok, false, label);
+    assert.equal(res.json.error.code, 'invalid_input', label);
+  }
+  const invalidWrongContentType = await api('POST', '/api/auth/register', { auth: false, headers: { 'Content-Type': 'text/plain' }, body: '{}' });
+  assert.equal(invalidWrongContentType.status, 415);
+  assert.equal(invalidWrongContentType.json.error.code, 'unsupported_media_type');
+  const [{ c: usersAfterInvalid }] = await sql('SELECT COUNT(*) AS c FROM users');
+  assert.equal(Number(usersAfterInvalid), 0, 'invalid registrations must not create users');
+
+  const password = 'CorrectHorse9!';
+  const reg = await registerViaApi('Mixed.Case@Example.Test', { name: 'Mixed Case', password });
+  assert.equal(reg.res.status, 200, reg.res.text);
+  assert.equal(reg.user.email, 'mixed.case@example.test');
+  assert.ok(reg.token);
+  assert.ok(!reg.res.text.includes(reg.token), 'session token is not returned in JSON body');
+  assert.ok(!reg.res.text.includes(password), 'password is not returned');
+
+  const userCookies = setCookiesFrom(reg.res);
+  assert.equal(userCookies.length, 1, 'one session cookie set');
+  const cookie = userCookies[0];
+  assert.match(cookie, /^finlens_session=[^;]+; HttpOnly; SameSite=Lax; Path=\/; Max-Age=604800$/);
+  assert.ok(!/;\s*Secure/i.test(cookie), 'cookie must not set Secure on local HTTP');
+
+  const userRows = await sql('SELECT id, name, email, email_normalized, password_hash, role, status, last_login_at FROM users WHERE id = ?', [reg.user.id]);
+  assert.equal(userRows.length, 1);
+  assert.equal(userRows[0].email, 'mixed.case@example.test');
+  assert.equal(userRows[0].email_normalized, 'mixed.case@example.test');
+  assert.equal(userRows[0].role, 'user');
+  assert.equal(userRows[0].status, 'active');
+  assert.ok(userRows[0].last_login_at instanceof Date, 'last_login_at set after auto-login');
+  const hash = String(userRows[0].password_hash);
+  assert.match(hash, /^scrypt\$16384\$8\$1\$[0-9a-f]{32}\$[0-9a-f]{128}$/);
+  assert.notEqual(hash, password);
+  assert.ok(!hash.includes(password));
+  assert.equal(await authMod.verifyPassword(password, hash), true);
+  assert.equal(await authMod.verifyPassword('WrongPassword1!', hash), false);
+  assert.equal(await authMod.verifyPassword(password, 'scrypt$bad$format'), false);
+
+  const tokenHash = cryptoMod.createHash('sha256').update(reg.token, 'utf8').digest('hex');
+  const sessions = await sql('SELECT token_hash, user_id, created_at, expires_at, last_seen_at FROM user_sessions WHERE user_id = ?', [reg.user.id]);
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].token_hash, tokenHash);
+  assert.equal(sessions[0].token_hash.length, 64);
+  assert.notEqual(sessions[0].token_hash, reg.token, 'only the session token hash is stored');
+  assert.ok(!JSON.stringify(sessions[0]).includes(reg.token));
+  const ttlMs = sessions[0].expires_at.getTime() - sessions[0].created_at.getTime();
+  assert.ok(Math.abs(ttlMs - 7 * 24 * 60 * 60 * 1000) < 5000, 'session expires in 7 days, got ' + ttlMs);
+  assert.ok(sessions[0].last_seen_at instanceof Date);
+
+  const me = await api('GET', '/api/auth/me', { auth: false, cookie: reg.cookie });
+  assert.equal(me.status, 200);
+  assert.equal(me.json.user.id, reg.user.id);
+  assert.ok(!me.text.includes('password') && !me.text.includes('scrypt'));
+  const seenRows = await sql('SELECT last_seen_at FROM user_sessions WHERE token_hash = ?', [tokenHash]);
+  assert.ok(seenRows[0].last_seen_at instanceof Date);
+
+  const login2 = await loginViaApi('mixed.case@example.test', password);
+  assert.equal(login2.res.status, 200, login2.res.text);
+  assert.ok(login2.token && login2.token !== reg.token);
+  const tokenHash2 = cryptoMod.createHash('sha256').update(login2.token, 'utf8').digest('hex');
+  const logout = await api('POST', '/api/auth/logout', { auth: false, cookie: login2.cookie });
+  assert.equal(logout.status, 200);
+  const clearCookie = setCookiesFrom(logout).join('; ');
+  assert.match(clearCookie, /finlens_session=; HttpOnly; SameSite=Lax; Path=\/; Max-Age=0/);
+  const afterLogoutRows = await sql('SELECT token_hash FROM user_sessions WHERE token_hash = ?', [tokenHash2]);
+  assert.equal(afterLogoutRows.length, 0, 'logout removes the session row');
+  assert.equal((await api('GET', '/api/auth/me', { auth: false, cookie: login2.cookie })).status, 401);
+
+  const login3 = await loginViaApi('mixed.case@example.test', password);
+  assert.equal(login3.res.status, 200, login3.res.text);
+  const tokenHash3 = cryptoMod.createHash('sha256').update(login3.token, 'utf8').digest('hex');
+  await sql("UPDATE user_sessions SET expires_at = '2000-01-01 00:00:00.000' WHERE token_hash = ?", [tokenHash3]);
+  const expiredMe = await api('GET', '/api/auth/me', { auth: false, cookie: login3.cookie });
+  assert.equal(expiredMe.status, 401, 'expired session is rejected');
+  const expiredRows = await sql('SELECT token_hash FROM user_sessions WHERE token_hash = ?', [tokenHash3]);
+  assert.equal(expiredRows.length, 0, 'expired session is cleaned up');
+}, { area: 'auth' });
+
+test('DB-29', 'Disabled user cannot login or use existing sessions; re-enabling restores access', async () => {
+  await resetAllAndClear();
+  const adm = await setupAdminViaApi('admin-disable@example.test', { password: 'AdminPass123!' });
+  assert.equal(adm.res.status, 200, adm.res.text);
+  const reg = await registerViaApi('disabled-user@example.test', { name: 'Disabled User', password: 'UserPass123!' });
+  assert.equal(reg.res.status, 200, reg.res.text);
+  const user = reg.user;
+  const userCookie = reg.cookie;
+
+  const disableRes = await api('PATCH', '/api/admin/users/' + encodeURIComponent(user.id), {
+    cookie: adm.cookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'disabled' })
+  });
+  assert.equal(disableRes.status, 200, disableRes.text);
+  assert.equal(disableRes.json.user.status, 'disabled');
+
+  const meDisabled = await api('GET', '/api/auth/me', { auth: false, cookie: userCookie });
+  assert.equal(meDisabled.status, 401, 'disabled user existing session rejected');
+  const stateDisabled = await api('GET', '/api/state', { auth: false, cookie: userCookie });
+  assert.equal(stateDisabled.status, 401);
+  const [{ c: sessionCount }] = await sql('SELECT COUNT(*) AS c FROM user_sessions WHERE user_id = ?', [user.id]);
+  assert.equal(Number(sessionCount), 0, 'sessions removed when user is disabled');
+
+  const loginCorrect = await loginViaApi('disabled-user@example.test', 'UserPass123!');
+  assert.equal(loginCorrect.res.status, 403, loginCorrect.res.text);
+  assert.equal(loginCorrect.res.json.error.code, 'account_disabled');
+  assert.equal(loginCorrect.cookie, '');
+  const loginWrong = await loginViaApi('disabled-user@example.test', 'WrongPass999!');
+  assert.equal(loginWrong.res.status, 401, 'wrong password remains generic 401 even when disabled');
+  assert.equal(loginWrong.res.json.error.code, 'invalid_credentials');
+
+  const enableRes = await api('PATCH', '/api/admin/users/' + encodeURIComponent(user.id), {
+    cookie: adm.cookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'active' })
+  });
+  assert.equal(enableRes.status, 200, enableRes.text);
+  assert.equal(enableRes.json.user.status, 'active');
+  const loginAgain = await loginViaApi('disabled-user@example.test', 'UserPass123!');
+  assert.equal(loginAgain.res.status, 200, loginAgain.res.text);
+  const meAgain = await api('GET', '/api/auth/me', { auth: false, cookie: loginAgain.cookie });
+  assert.equal(meAgain.status, 200);
+  assert.equal(meAgain.json.user.id, user.id);
+}, { area: 'auth' });
+
+test('DB-30', 'Admin gets 403 on /api/state and admin user APIs expose only safe fields', async () => {
+  await resetAllAndClear();
+  const adm = await setupAdminViaApi('safe-admin@example.test', { name: 'Safe Admin', password: 'AdminPass123!' });
+  assert.equal(adm.res.status, 200, adm.res.text);
+  const reg = await registerViaApi('safe-user@example.test', { name: 'Safe User', password: 'UserPass123!' });
+  assert.equal(reg.res.status, 200, reg.res.text);
+  const rich = buildRichState();
+  const put = await api('PUT', '/api/state', { cookie: reg.cookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: rich }) });
+  assert.equal(put.status, 200, put.text);
+
+  const getStateAsAdmin = await api('GET', '/api/state', { cookie: adm.cookie });
+  assert.equal(getStateAsAdmin.status, 403, getStateAsAdmin.text);
+  assert.equal(getStateAsAdmin.json.error.code, 'forbidden');
+  const putStateAsAdmin = await api('PUT', '/api/state', {
+    cookie: adm.cookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state: storage.defaultState() })
+  });
+  assert.equal(putStateAsAdmin.status, 403);
+  assert.equal(putStateAsAdmin.json.error.code, 'forbidden');
+  const deleteStateAsAdmin = await api('DELETE', '/api/state', { cookie: adm.cookie });
+  assert.equal(deleteStateAsAdmin.status, 403);
+  assert.equal(deleteStateAsAdmin.json.error.code, 'forbidden');
+  const userStateAfter = await api('GET', '/api/state', { cookie: reg.cookie });
+  assert.equal(userStateAfter.status, 200);
+  assert.deepStrictEqual(userStateAfter.json.state, normalizeState(rich), 'admin state calls must not mutate user data');
+
+  const list = await api('GET', '/api/admin/users', { cookie: adm.cookie });
+  assert.equal(list.status, 200, list.text);
+  assert.equal(list.json.ok, true);
+  assert.ok(Array.isArray(list.json.users));
+  assert.equal(list.json.users.length, 2);
+  const expectedKeys = ['createdAt', 'email', 'id', 'lastLoginAt', 'name', 'role', 'status', 'updatedAt'];
+  for (const u of list.json.users) {
+    assert.deepStrictEqual(Object.keys(u).sort(), expectedKeys);
+    assert.equal(typeof u.id, 'string');
+    assert.equal(typeof u.email, 'string');
+    assert.ok(!('password' in u) && !('passwordHash' in u) && !('password_hash' in u));
+    assert.ok(!('sessions' in u) && !('token' in u));
+  }
+  const listText = list.text.toLowerCase();
+  for (const forbidden of ['password', 'passwd', 'scrypt', 'token', 'session', 'debit', 'credit', 'balance', 'amount', 'transaction', 'statement']) {
+    assert.ok(!listText.includes(forbidden), 'admin user list must not expose "' + forbidden + '"');
+  }
+
+  const userList = await api('GET', '/api/admin/users', { cookie: reg.cookie });
+  assert.equal(userList.status, 403);
+  assert.equal(userList.json.error.code, 'forbidden');
+  const unauthList = await api('GET', '/api/admin/users', { auth: false });
+  assert.equal(unauthList.status, 401);
+  assert.equal(unauthList.json.error.code, 'unauthenticated');
+  const userCreate = await api('POST', '/api/admin/users', {
+    cookie: reg.cookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Nope', email: 'nope@example.test', password: 'ValidPass123!' })
+  });
+  assert.equal(userCreate.status, 403);
+}, { area: 'auth' });
+
+test('DB-31', 'Admin user CRUD, password reset, delete cleanup, self guards and last-admin guards', async () => {
+  await resetAllAndClear();
+  const adm = await setupAdminViaApi('admin-a@example.test', { name: 'Admin A', password: 'AdminPass123!' });
+  assert.equal(adm.res.status, 200, adm.res.text);
+  const adminA = adm.user;
+  const adminCookie = adm.cookie;
+
+  const createRes = await api('POST', '/api/admin/users', {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Managed User', email: 'Managed@Example.Test', password: 'ManagedPass1!' })
+  });
+  assert.equal(createRes.status, 201, createRes.text);
+  assert.equal(createRes.json.ok, true);
+  const managed = createRes.json.user;
+  assert.equal(managed.role, 'user');
+  assert.equal(managed.status, 'active');
+  assert.equal(managed.email, 'managed@example.test');
+  assert.deepStrictEqual(Object.keys(managed).sort(), ['createdAt', 'email', 'id', 'lastLoginAt', 'name', 'role', 'status', 'updatedAt']);
+
+  const createAdminB = await api('POST', '/api/admin/users', {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Admin B', email: 'admin-b@example.test', password: 'AdminBPass1!', role: 'admin' })
+  });
+  assert.equal(createAdminB.status, 201, createAdminB.text);
+  const adminB = createAdminB.json.user;
+  assert.equal(adminB.role, 'admin');
+
+  const dup = await api('POST', '/api/admin/users', {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Dup', email: 'MANAGED@example.test', password: 'ManagedPass2!' })
+  });
+  assert.equal(dup.status, 409);
+  assert.equal(dup.json.error.code, 'duplicate_email');
+  for (const [label, body] of [
+    ['missing password', { name: 'X', email: 'missingpass@example.test' }],
+    ['bad role', { name: 'X', email: 'badrole@example.test', password: 'ValidPass123!', role: 'superuser' }],
+    ['bad email', { name: 'X', email: 'bad-email', password: 'ValidPass123!' }]
+  ]) {
+    const r = await api('POST', '/api/admin/users', { cookie: adminCookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal(r.status, 400, label + ': ' + r.text);
+    assert.equal(r.json.error.code, 'invalid_input', label);
+  }
+  const wrongContentType = await api('POST', '/api/admin/users', { cookie: adminCookie, headers: { 'Content-Type': 'text/plain' }, body: '{}' });
+  assert.equal(wrongContentType.status, 415);
+
+  const patchUrl = '/api/admin/users/' + encodeURIComponent(managed.id);
+  const patch1 = await api('PATCH', patchUrl, {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Managed Updated', email: 'managed2@example.test', status: 'disabled' })
+  });
+  assert.equal(patch1.status, 200, patch1.text);
+  assert.equal(patch1.json.user.name, 'Managed Updated');
+  assert.equal(patch1.json.user.email, 'managed2@example.test');
+  assert.equal(patch1.json.user.status, 'disabled');
+
+  const patchBack = await api('PATCH', patchUrl, {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'active', role: 'admin' })
+  });
+  assert.equal(patchBack.status, 200, patchBack.text);
+  assert.equal(patchBack.json.user.role, 'admin');
+  const patchBackUser = await api('PATCH', patchUrl, {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'user', password: 'NewManagedPass2!' })
+  });
+  assert.equal(patchBackUser.status, 200, patchBackUser.text);
+  assert.equal(patchBackUser.json.user.role, 'user');
+  assert.ok(!patchBackUser.text.toLowerCase().includes('password') && !patchBackUser.text.includes('scrypt'));
+
+  const oldLogin = await loginViaApi('managed2@example.test', 'ManagedPass1!');
+  assert.equal(oldLogin.res.status, 401);
+  const newLogin = await loginViaApi('managed2@example.test', 'NewManagedPass2!');
+  assert.equal(newLogin.res.status, 200, newLogin.res.text);
+  assert.equal(newLogin.user.id, managed.id);
+
+  const rich = buildRichState();
+  const managedPut = await api('PUT', '/api/state', { cookie: newLogin.cookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: rich }) });
+  assert.equal(managedPut.status, 200, managedPut.text);
+
+  const dupPatch = await api('PATCH', patchUrl, {
+    cookie: adminCookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'ADMIN-A@example.test' })
+  });
+  assert.equal(dupPatch.status, 409);
+  assert.equal(dupPatch.json.error.code, 'duplicate_email');
+  const badRolePatch = await api('PATCH', patchUrl, { cookie: adminCookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'owner' }) });
+  assert.equal(badRolePatch.status, 400);
+  const badStatusPatch = await api('PATCH', patchUrl, { cookie: adminCookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'paused' }) });
+  assert.equal(badStatusPatch.status, 400);
+  const notFoundPatch = await api('PATCH', '/api/admin/users/usr_does_not_exist', { cookie: adminCookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'X' }) });
+  assert.equal(notFoundPatch.status, 404);
+  assert.equal(notFoundPatch.json.error.code, 'not_found');
+  const notFoundDelete = await api('DELETE', '/api/admin/users/usr_does_not_exist', { cookie: adminCookie });
+  assert.equal(notFoundDelete.status, 404);
+
+  const selfPatchUrl = '/api/admin/users/' + encodeURIComponent(adminA.id);
+  const selfDemote = await api('PATCH', selfPatchUrl, { cookie: adminCookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'user' }) });
+  assert.equal(selfDemote.status, 409);
+  assert.equal(selfDemote.json.error.code, 'self_action_forbidden');
+  const selfDisable = await api('PATCH', selfPatchUrl, { cookie: adminCookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'disabled' }) });
+  assert.equal(selfDisable.status, 409);
+  assert.equal(selfDisable.json.error.code, 'self_action_forbidden');
+  const selfDelete = await api('DELETE', selfPatchUrl, { cookie: adminCookie });
+  assert.equal(selfDelete.status, 409);
+  assert.equal(selfDelete.json.error.code, 'self_delete_forbidden');
+
+  const deleteManaged = await api('DELETE', patchUrl, { cookie: adminCookie });
+  assert.equal(deleteManaged.status, 200, deleteManaged.text);
+  assert.equal(deleteManaged.json.ok, true);
+  assert.equal(deleteManaged.json.deleted.id, managed.id);
+  assert.ok(!deleteManaged.text.toLowerCase().includes('password') && !deleteManaged.text.includes('scrypt'));
+  const [{ c: managedUsers }] = await sql('SELECT COUNT(*) AS c FROM users WHERE id = ?', [managed.id]);
+  assert.equal(Number(managedUsers), 0, 'deleted user removed');
+  for (const table of ['statements', 'transactions', 'custom_categories', 'rules', 'user_settings', 'user_sessions']) {
+    const [{ c }] = await sql('SELECT COUNT(*) AS c FROM ' + table + ' WHERE user_id = ?', [managed.id]);
+    assert.equal(Number(c), 0, table + ' rows removed for deleted user');
+  }
+  const deletedLogin = await loginViaApi('managed2@example.test', 'NewManagedPass2!');
+  assert.equal(deletedLogin.res.status, 401);
+  const deletedCookieMe = await api('GET', '/api/auth/me', { auth: false, cookie: newLogin.cookie });
+  assert.equal(deletedCookieMe.status, 401);
+  const deletedCookieState = await api('GET', '/api/state', { auth: false, cookie: newLogin.cookie });
+  assert.equal(deletedCookieState.status, 401);
+
+  // Last active admin guard (direct module call with a non-self actor that is not an active admin).
+  await sql("UPDATE users SET status = 'disabled' WHERE id = ?", [adminB.id]);
+  await assert.rejects(
+    () => authMod.updateUser(ctx.adminPool, adminA.id, adminB.id, { role: 'user' }),
+    (err) => err && err.code === 'last_admin_guard' && err.status === 409,
+    'last active admin cannot be demoted'
+  );
+  await assert.rejects(
+    () => authMod.updateUser(ctx.adminPool, adminA.id, adminB.id, { status: 'disabled' }),
+    (err) => err && err.code === 'last_admin_guard' && err.status === 409,
+    'last active admin cannot be disabled'
+  );
+  await assert.rejects(
+    () => authMod.deleteUser(ctx.adminPool, adminA.id, adminB.id),
+    (err) => err && err.code === 'last_admin_guard' && err.status === 409,
+    'last active admin cannot be deleted'
+  );
+}, { area: 'auth' });
+
+test('DB-32', 'Two users have isolated state and DELETE /api/state resets only the caller state', async () => {
+  await resetAllAndClear();
+  const regA = await registerViaApi('iso-a@example.test', { name: 'Iso A', password: 'UserPassA1!' });
+  assert.equal(regA.res.status, 200, regA.res.text);
+  const regB = await registerViaApi('iso-b@example.test', { name: 'Iso B', password: 'UserPassB1!' });
+  assert.equal(regB.res.status, 200, regB.res.text);
+  const userA = regA.user;
+  const userB = regB.user;
+  const richA = buildRichState();
+  const stateB = buildSecondUserState();
+  assert.equal(storage.validateState(stateB).ok, true, 'second user fixture state validates');
+
+  const putA = await api('PUT', '/api/state', { cookie: regA.cookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: richA }) });
+  assert.equal(putA.status, 200, putA.text);
+  const getB0 = await api('GET', '/api/state', { cookie: regB.cookie });
+  assert.equal(getB0.status, 200);
+  assert.equal(getB0.json.empty, true, 'second user starts with default empty state');
+  assert.deepStrictEqual(getB0.json.state, storage.defaultState());
+  const putB = await api('PUT', '/api/state', { cookie: regB.cookie, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: stateB }) });
+  assert.equal(putB.status, 200, putB.text);
+
+  const getA = await api('GET', '/api/state', { cookie: regA.cookie });
+  const getB = await api('GET', '/api/state', { cookie: regB.cookie });
+  assert.deepStrictEqual(getA.json.state, normalizeState(richA));
+  assert.deepStrictEqual(getB.json.state, normalizeState(stateB));
+
+  const countA = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id = ?) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id = ?) AS txns FROM user_settings WHERE user_id = ?', [userA.id, userA.id, userA.id]);
+  const countB = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id = ?) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id = ?) AS txns FROM user_settings WHERE user_id = ?', [userB.id, userB.id, userB.id]);
+  assert.equal(Number(countA[0].stmts), richA.statements.length);
+  assert.equal(Number(countB[0].stmts), 1);
+  assert.equal(Number(countA[0].txns), richA.statements.reduce((n, s) => n + s.transactions.length, 0));
+  assert.equal(Number(countB[0].txns), 1);
+  const settingsCount = await sql('SELECT user_id FROM user_settings WHERE user_id IN (?, ?) ORDER BY user_id', [userA.id, userB.id]);
+  assert.equal(settingsCount.length, 2);
+
+  const delA = await api('DELETE', '/api/state', { cookie: regA.cookie });
+  assert.equal(delA.status, 200, delA.text);
+  assert.deepStrictEqual(delA.json.state, storage.defaultState());
+  const getBAfter = await api('GET', '/api/state', { cookie: regB.cookie });
+  assert.deepStrictEqual(getBAfter.json.state, normalizeState(stateB), 'DELETE only resets the caller state');
+  const getAAfter = await api('GET', '/api/state', { cookie: regA.cookie });
+  assert.deepStrictEqual(getAAfter.json.state, storage.defaultState());
+  const [{ c: bStmtsAfter }] = await sql('SELECT COUNT(*) AS c FROM statements WHERE user_id = ?', [userB.id]);
+  const [{ c: aStmtsAfter }] = await sql('SELECT COUNT(*) AS c FROM statements WHERE user_id = ?', [userA.id]);
+  assert.equal(Number(bStmtsAfter), 1);
+  assert.equal(Number(aStmtsAfter), 0);
+
+  const delB = await api('DELETE', '/api/state', { cookie: regB.cookie });
+  assert.equal(delB.status, 200);
+  const getBFinal = await api('GET', '/api/state', { cookie: regB.cookie });
+  assert.deepStrictEqual(getBFinal.json.state, storage.defaultState());
+}, { area: 'auth' });
+
+test('DB-33', 'Legacy NULL state and legacy settings are claimed only by dahiyaprateek27@gmail.com via registration', async () => {
+  await resetAllAndClear();
+  await insertLegacyStateFixture();
+  const unclaimed = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id IS NULL) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id IS NULL) AS txns, (SELECT COUNT(*) FROM custom_categories WHERE user_id IS NULL) AS cats, (SELECT COUNT(*) FROM rules WHERE user_id IS NULL) AS rules');
+  assert.equal(Number(unclaimed[0].stmts), 1);
+  assert.equal(Number(unclaimed[0].txns), 2);
+  assert.equal(Number(unclaimed[0].cats), 1);
+  assert.equal(Number(unclaimed[0].rules), 1);
+
+  const other = await registerViaApi('other-user@example.test', { name: 'Other User', password: 'OtherPass123!' });
+  assert.equal(other.res.status, 200, other.res.text);
+  const otherState = await api('GET', '/api/state', { cookie: other.cookie });
+  assert.equal(otherState.json.empty, true, 'non-owner gets default empty state');
+  assert.deepStrictEqual(otherState.json.state, storage.defaultState());
+  const stillNull = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id IS NULL) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id IS NULL) AS txns, (SELECT COUNT(*) FROM custom_categories WHERE user_id IS NULL) AS cats, (SELECT COUNT(*) FROM rules WHERE user_id IS NULL) AS rules');
+  assert.equal(Number(stillNull[0].stmts), 1);
+  assert.equal(Number(stillNull[0].txns), 2);
+  assert.equal(Number(stillNull[0].cats), 1);
+  assert.equal(Number(stillNull[0].rules), 1);
+  const [{ c: otherSettings }] = await sql('SELECT COUNT(*) AS c FROM user_settings WHERE user_id = ?', [other.user.id]);
+  assert.equal(Number(otherSettings), 0, 'non-owner does not get legacy settings copied');
+
+  const owner = await registerViaApi('DahiyaPrateek27@Gmail.Com', { name: 'Owner', password: 'OwnerPass123!' });
+  assert.equal(owner.res.status, 200, owner.res.text);
+  assert.equal(owner.user.email, authMod.LEGACY_OWNER_EMAIL);
+  assert.equal(owner.user.role, 'user');
+  const ownerStateRes = await api('GET', '/api/state', { cookie: owner.cookie });
+  assert.equal(ownerStateRes.status, 200, ownerStateRes.text);
+  assert.equal(ownerStateRes.json.empty, false);
+  const ownerState = ownerStateRes.json.state;
+  assert.equal(ownerState.statements.length, 1);
+  assert.equal(ownerState.statements[0].id, 'st_legacy_2025_10');
+  assert.equal(ownerState.statements[0].transactions.length, 2);
+  assert.equal(ownerState.customCategories.length, 1);
+  assert.equal(ownerState.rules.length, 1);
+  assert.equal(ownerState.settings.theme, 'dark');
+  assert.equal(ownerState.settings.dateOrder, 'MDY');
+  assert.equal(ownerState.settings.activeMonth, '2025-11');
+  assert.equal(ownerState.settings.accountLabel, 'Legacy Label');
+  assert.deepStrictEqual(ownerState.settings.selectedMonths, ['2025-11', '2025-10']);
+  assert.equal(ownerState.settings.sidebarMode, 'compact');
+
+  const ownerRows = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id = ?) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id = ?) AS txns, (SELECT COUNT(*) FROM custom_categories WHERE user_id = ?) AS cats, (SELECT COUNT(*) FROM rules WHERE user_id = ?) AS rules', [owner.user.id, owner.user.id, owner.user.id, owner.user.id]);
+  assert.equal(Number(ownerRows[0].stmts), 1);
+  assert.equal(Number(ownerRows[0].txns), 2);
+  assert.equal(Number(ownerRows[0].cats), 1);
+  assert.equal(Number(ownerRows[0].rules), 1);
+  const [{ c: legacyLeft }] = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id IS NULL) + (SELECT COUNT(*) FROM transactions WHERE user_id IS NULL) + (SELECT COUNT(*) FROM custom_categories WHERE user_id IS NULL) + (SELECT COUNT(*) FROM rules WHERE user_id IS NULL) AS c');
+  assert.equal(Number(legacyLeft), 0, 'all legacy state rows claimed');
+  const legacySettings = await sql('SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode FROM settings WHERE id = 1');
+  assert.equal(legacySettings.length, 1, 'legacy settings table retained as migration source');
+  assert.equal(legacySettings[0].theme, 'dark');
+  assert.deepStrictEqual(parseJsonColumn(legacySettings[0].selected_months), ['2025-11', '2025-10']);
+
+  const otherStateAgain = await api('GET', '/api/state', { cookie: other.cookie });
+  assert.deepStrictEqual(otherStateAgain.json.state, storage.defaultState(), 'other user remains empty after owner claim');
+
+  const conn = await ctx.adminPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const claimAgain = await authMod.claimLegacyState(conn, owner.user.id, authMod.LEGACY_OWNER_EMAIL);
+    await conn.commit();
+    assert.equal(claimAgain.claimed, true);
+    assert.equal(claimAgain.settingsCopied, false, 'claim is idempotent for settings');
+    assert.deepStrictEqual(claimAgain.counts, { statements: 0, transactions: 0, customCategories: 0, rules: 0 });
+  } finally {
+    conn.release();
+  }
+  const [{ c: ownerSettingsCount }] = await sql('SELECT COUNT(*) AS c FROM user_settings WHERE user_id = ?', [owner.user.id]);
+  assert.equal(Number(ownerSettingsCount), 1);
+}, { area: 'legacy' });
+
+test('DB-34', 'Admin-created owner account claims legacy data, but admin accounts never claim legacy data', async () => {
+  await resetAllAndClear();
+  await insertLegacyStateFixture();
+  const adm = await setupAdminViaApi('legacy-admin@example.test', { name: 'Legacy Admin', password: 'AdminPass123!' });
+  assert.equal(adm.res.status, 200, adm.res.text);
+  const createOwner = await api('POST', '/api/admin/users', {
+    cookie: adm.cookie,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Owner Via Admin', email: 'DAHIYAPRATEEK27@GMAIL.COM', password: 'OwnerPass123!' })
+  });
+  assert.equal(createOwner.status, 201, createOwner.text);
+  assert.equal(createOwner.json.user.role, 'user');
+  assert.equal(createOwner.json.user.email, authMod.LEGACY_OWNER_EMAIL);
+  const ownerLogin = await loginViaApi(authMod.LEGACY_OWNER_EMAIL, 'OwnerPass123!');
+  assert.equal(ownerLogin.res.status, 200, ownerLogin.res.text);
+  const ownerState = await api('GET', '/api/state', { cookie: ownerLogin.cookie });
+  assert.equal(ownerState.status, 200);
+  assert.equal(ownerState.json.state.statements.length, 1);
+  assert.equal(ownerState.json.state.statements[0].transactions.length, 2);
+  assert.equal(ownerState.json.state.customCategories.length, 1);
+  assert.equal(ownerState.json.state.rules.length, 1);
+  assert.equal(ownerState.json.state.settings.theme, 'dark');
+  assert.equal(ownerState.json.state.settings.accountLabel, 'Legacy Label');
+  assert.deepStrictEqual(ownerState.json.state.settings.selectedMonths, ['2025-11', '2025-10']);
+  assert.equal(ownerState.json.state.settings.sidebarMode, 'compact');
+  const adminState = await api('GET', '/api/state', { cookie: adm.cookie });
+  assert.equal(adminState.status, 403);
+
+  // Admin accounts (even with the legacy owner email) never claim legacy data.
+  await resetAllAndClear();
+  await insertLegacyStateFixture();
+  const ownerAdmin = await setupAdminViaApi(authMod.LEGACY_OWNER_EMAIL, { name: 'Owner Admin', password: 'AdminPass123!' });
+  assert.equal(ownerAdmin.res.status, 200, ownerAdmin.res.text);
+  assert.equal(ownerAdmin.user.role, 'admin');
+  const stillNull = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id IS NULL) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id IS NULL) AS txns, (SELECT COUNT(*) FROM custom_categories WHERE user_id IS NULL) AS cats, (SELECT COUNT(*) FROM rules WHERE user_id IS NULL) AS rules');
+  assert.equal(Number(stillNull[0].stmts), 1);
+  assert.equal(Number(stillNull[0].txns), 2);
+  assert.equal(Number(stillNull[0].cats), 1);
+  assert.equal(Number(stillNull[0].rules), 1);
+  const [{ c: adminSettings }] = await sql('SELECT COUNT(*) AS c FROM user_settings WHERE user_id = ?', [ownerAdmin.user.id]);
+  assert.equal(Number(adminSettings), 0, 'admin never gets legacy settings');
+  const ownerAdminState = await api('GET', '/api/state', { cookie: ownerAdmin.cookie });
+  assert.equal(ownerAdminState.status, 403);
+  const other = await registerViaApi('other-after-admin@example.test', { name: 'Other', password: 'OtherPass123!' });
+  assert.equal(other.res.status, 200, other.res.text);
+  const otherState = await api('GET', '/api/state', { cookie: other.cookie });
+  assert.deepStrictEqual(otherState.json.state, storage.defaultState());
+  const [legacyLeft] = await sql('SELECT (SELECT COUNT(*) FROM statements WHERE user_id IS NULL) AS stmts, (SELECT COUNT(*) FROM transactions WHERE user_id IS NULL) AS txns, (SELECT COUNT(*) FROM custom_categories WHERE user_id IS NULL) AS cats, (SELECT COUNT(*) FROM rules WHERE user_id IS NULL) AS rules');
+  assert.equal(Number(legacyLeft.stmts), 1, 'legacy rows stay unclaimed');
+  assert.equal(Number(legacyLeft.txns), 2);
+  assert.equal(Number(legacyLeft.cats), 1);
+  assert.equal(Number(legacyLeft.rules), 1);
+}, { area: 'legacy' });
+
+test('DB-35', 'Auth tables, state user_id columns and additive migration are idempotent', async () => {
+  await resetAllAndClear();
+  const expectedTables = ['users', 'user_sessions', 'user_settings'];
+  for (const table of expectedTables) {
+    const rows = await sql("SELECT TABLE_NAME, ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?", [table]);
+    assert.equal(rows.length, 1, table + ' exists');
+    assert.equal(rows[0].ENGINE, 'InnoDB', table + ' engine');
+    assert.equal(rows[0].TABLE_COLLATION, 'utf8mb4_unicode_ci', table + ' collation');
+  }
+  const userCols = await sql("SELECT COLUMN_NAME AS name, DATA_TYPE AS dataType, IS_NULLABLE AS isNullable, CHARACTER_MAXIMUM_LENGTH AS maxLen, COLUMN_DEFAULT AS colDefault, COLUMN_KEY AS colKey FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'");
+  const userColMap = {};
+  userCols.forEach((c) => { userColMap[String(c.name).toLowerCase()] = c; });
+  for (const name of ['id', 'name', 'email', 'email_normalized', 'password_hash', 'role', 'status', 'created_at', 'updated_at', 'last_login_at']) {
+    assert.ok(userColMap[name], 'users column ' + name);
+  }
+  assert.equal(String(userColMap.id.dataType).toLowerCase(), 'varchar');
+  assert.equal(Number(userColMap.id.maxLen), 40);
+  assert.equal(userColMap.id.colKey, 'PRI');
+  assert.equal(Number(userColMap.email.maxLen), 191);
+  assert.equal(Number(userColMap.email_normalized.maxLen), 191);
+  assert.equal(Number(userColMap.password_hash.maxLen), 255);
+  assert.equal(userColMap.role.colDefault, 'user');
+  assert.equal(userColMap.status.colDefault, 'active');
+  assert.equal(userColMap.last_login_at.isNullable, 'YES');
+
+  const emailUniques = await sql("SELECT INDEX_NAME AS indexName, NON_UNIQUE AS nonUnique FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME IN ('email','email_normalized') AND NON_UNIQUE = 0");
+  assert.ok(emailUniques.length >= 2, 'email and email_normalized are unique');
+
+  const sessionCols = await sql("SELECT COLUMN_NAME AS name, DATA_TYPE AS dataType, CHARACTER_MAXIMUM_LENGTH AS maxLen, COLUMN_KEY AS colKey FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_sessions'");
+  const sessionMap = {};
+  sessionCols.forEach((c) => { sessionMap[String(c.name).toLowerCase()] = c; });
+  assert.equal(String(sessionMap.token_hash.dataType).toLowerCase(), 'char');
+  assert.equal(Number(sessionMap.token_hash.maxLen), 64);
+  assert.equal(sessionMap.token_hash.colKey, 'PRI');
+  const sessionFk = await sql("SELECT DELETE_RULE AS deleteRule FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'user_sessions' AND REFERENCED_TABLE_NAME = 'users'");
+  assert.equal(sessionFk.length, 1);
+  assert.equal(sessionFk[0].deleteRule, 'CASCADE');
+
+  const settingsCols = await sql("SELECT COLUMN_NAME AS name, COLUMN_KEY AS colKey FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_settings'");
+  const settingsMap = {};
+  settingsCols.forEach((c) => { settingsMap[String(c.name).toLowerCase()] = c; });
+  assert.equal(settingsMap.user_id.colKey, 'PRI');
+  for (const name of ['theme', 'date_order', 'active_month', 'account_label', 'selected_months', 'sidebar_mode', 'updated_at']) {
+    assert.ok(settingsMap[name], 'user_settings column ' + name);
+  }
+  const settingsFk = await sql("SELECT DELETE_RULE AS deleteRule FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'user_settings' AND REFERENCED_TABLE_NAME = 'users'");
+  assert.equal(settingsFk.length, 1);
+  assert.equal(settingsFk[0].deleteRule, 'CASCADE');
+
+  const stateTables = ['statements', 'transactions', 'custom_categories', 'rules'];
+  const indexNames = {
+    statements: 'idx_statements_user',
+    transactions: 'idx_transactions_user',
+    custom_categories: 'idx_custom_categories_user',
+    rules: 'idx_rules_user'
+  };
+  for (const table of stateTables) {
+    const cols = await sql("SELECT COLUMN_NAME AS name, DATA_TYPE AS dataType, IS_NULLABLE AS isNullable, CHARACTER_MAXIMUM_LENGTH AS maxLen FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'user_id'", [table]);
+    assert.equal(cols.length, 1, table + ' user_id exists');
+    assert.equal(String(cols[0].dataType).toLowerCase(), 'varchar');
+    assert.equal(Number(cols[0].maxLen), 40);
+    assert.equal(cols[0].isNullable, 'YES', table + ' user_id nullable');
+    const idx = await sql("SELECT DISTINCT INDEX_NAME AS indexName FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'user_id'", [table]);
+    assert.ok(idx.map((r) => String(r.indexName).toLowerCase()).includes(indexNames[table]), table + ' user index exists');
+  }
+
+  await sql("INSERT INTO statements (id, user_id, file_name, format, file_size, imported_at, parser, is_sample, report_month, meta, extraction, sort_order) VALUES ('st_migration_probe', NULL, 'migration-probe.pdf', 'pdf', 77, '2026-01-01T00:00:00.000Z', 'pdf/test', 0, '2025-09', '{}', NULL, 0)");
+  await sql("INSERT INTO rules (id, user_id, pattern, match_type, direction, category_id, created_at, enabled, sort_index) VALUES ('rule_migration_probe', NULL, 'MIGRATION', 'contains', 'debit', 'rent', '2026-01-01T00:00:00.000Z', 1, 0)");
+  for (const table of stateTables) {
+    await sql('ALTER TABLE ' + table + ' DROP INDEX ' + indexNames[table] + ', DROP COLUMN user_id');
+  }
+  for (const table of stateTables) {
+    const cols = await sql("SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'user_id'", [table]);
+    assert.equal(cols.length, 0, table + ' simulated pre-upgrade without user_id');
+  }
+  await db.ensureSchema(ctx.adminPool);
+  for (const table of stateTables) {
+    const cols = await sql("SELECT COLUMN_NAME AS name, DATA_TYPE AS dataType, IS_NULLABLE AS isNullable, CHARACTER_MAXIMUM_LENGTH AS maxLen FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'user_id'", [table]);
+    assert.equal(cols.length, 1, table + ' user_id re-added');
+    assert.equal(String(cols[0].dataType).toLowerCase(), 'varchar');
+    assert.equal(Number(cols[0].maxLen), 40);
+    assert.equal(cols[0].isNullable, 'YES');
+    const idx = await sql("SELECT DISTINCT INDEX_NAME AS indexName FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'user_id'", [table]);
+    assert.ok(idx.map((r) => String(r.indexName).toLowerCase()).includes(indexNames[table]), table + ' user index re-added');
+  }
+  const probeRows = await sql("SELECT id, user_id, file_name FROM statements WHERE id = 'st_migration_probe'");
+  assert.equal(probeRows.length, 1, 'existing state row preserved by additive migration');
+  assert.equal(probeRows[0].file_name, 'migration-probe.pdf');
+  assert.equal(probeRows[0].user_id, null);
+  const ruleProbe = await sql("SELECT id, user_id, pattern FROM rules WHERE id = 'rule_migration_probe'");
+  assert.equal(ruleProbe.length, 1);
+  assert.equal(ruleProbe[0].pattern, 'MIGRATION');
+  assert.equal(ruleProbe[0].user_id, null);
+
+  const snapshot = async () => {
+    const rows = await sql("SELECT TABLE_NAME AS t, INDEX_NAME AS i FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('statements','transactions','custom_categories','rules','users','user_sessions','user_settings') ORDER BY TABLE_NAME, INDEX_NAME");
+    return JSON.stringify(rows);
+  };
+  const beforeRepeat = await snapshot();
+  await db.ensureSchema(ctx.adminPool);
+  await db.ensureSchema(ctx.adminPool);
+  const afterRepeat = await snapshot();
+  assert.equal(afterRepeat, beforeRepeat, 'repeated ensureSchema keeps indexes unchanged');
+  const metaRow = await sql("SELECT v FROM meta WHERE k = 'schema_version'");
+  assert.equal(metaRow[0].v, '1');
+
+  await db.resetAllData(ctx.adminPool);
+}, { area: 'schema' });
 
 /* ------------------------------------------------------------------ */
 /* Runner                                                             */
@@ -1370,11 +2264,11 @@ async function setup() {
   await admin.ensureSchemaFor(ctx.dbConfig);
   ctx.adminPool = db.createPool(ctx.dbConfig);
   await db.ensureSchema(ctx.adminPool);
-  await db.resetState(ctx.adminPool);
+  await db.resetAllData(ctx.adminPool);
   ctx.app = await appMod.createFinLensServer({ dbConfig: ctx.dbConfig, httpPort: 0, httpHost: '127.0.0.1' });
   const health = await api('GET', '/api/health');
   if (health.status !== 200) throw new Error('Test server health check failed: ' + health.status + ' ' + health.text);
-  await ctx.app.resetState();
+  await createRegularTestUser();
 }
 
 async function teardown() {

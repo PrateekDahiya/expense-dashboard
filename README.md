@@ -8,23 +8,24 @@ Everything runs on your computer: a React UI served by a local Node.js server wi
 
 ## Features
 
+- **Accounts, login & roles** — local multi-user accounts with registration, login/logout, scrypt-hashed passwords and HttpOnly sessions. Every user gets an isolated workspace (statements, transactions, categories, rules, settings). A one-time setup creates the first **admin**; admins manage user accounts only and are blocked from all transaction data (`/api/state` returns 403). Existing data is reserved for and automatically claimed by `dahiyaprateek27@gmail.com` when that account is created.
 - **Statement import** — drag-and-drop PDF, CSV, XLS/XLSX; preview rows, edit metadata/balances, review duplicate matches and choose exactly what to import. Password-protected PDFs are unlocked in-browser and the password is never saved.
 - **Exact financial logic** — integer paise arithmetic, preservation of raw narrations, duplicate detection, and reconciliation (`opening + credits - debits = closing`). Ambiguous transfers wait for you instead of being auto-guessed.
 - **Dashboard** — monthly or multi-month stats, compact reconciled-status chip (detailed banner appears only for mismatches/unavailable balances/warnings), pending confirmations, income/refund breakdown, Rent/Tiffin spotlights, Other Expenses breakdown, recent transactions and complete history.
-- **Multi-select month filter** — custom popover with transaction counts, pending pills, Select all / Latest only and a last-month guard. Dashboard, Transactions and Categories aggregate the selected months; Reports restrict to them; CSV/Excel combine them; PDF export opens a month chooser.
+- **Multi-select month filter** — custom popover with transaction counts, pending pills, Select all / Latest only and a last-month guard. Dashboard, Transactions and Categories aggregate the selected months; Reports restrict to them; CSV/Excel combine them; multi-month PDF exports as one integrated combined report (pending months open the chooser with per-month or ready-months options).
 - **AG Grid transaction tables** — search/category/direction/status/date filters stay above the grid; sorting, column filters, pagination, page size, column resize/reorder and pinned actions live in AG Grid. Used on Transactions and Dashboard history.
 - **Categories & rules** — built-in categories, custom categories, remembered categorization rules, rule CRUD and apply-now behavior.
 - **Simplified narration display** — readable names (for example `UPI/DR/412021/ZOMATO` → `Zomato`) with channel/type metadata and an **Original narration** modal/copy action. Stored data, categorization input, reconciliation and PDF narrations remain original; CSV/Excel exports add `Simplified Name` and `Channel` columns.
 - **Reports** — month-over-month comparison, income vs expenses, net cash flow, rent/tiffin trends and category spending by month; clickable charts open transaction details.
-- **PDF report** — formal monthly PDF with pending-item gating. Multi-month selections with all months ready download as one combined PDF (`FinLens_Report_<oldest>_to_<newest>.pdf`); with mixed pending items the chooser allows one month at a time or combining all ready months.
+- **PDF report** — formal monthly PDF with pending-item gating. Multi-month selections with all months ready download as one integrated combined PDF (`FinLens_Report_<oldest>_to_<newest>.pdf`: combined overview, month-by-month summary, category matrix, rent/tiffin/income/reconciliation and combined transaction history — not separate monthly reports concatenated); with mixed pending items the chooser allows one month at a time or combining all ready months.
 - **Themes & layout** — light/dark/system theme applied to the app, sidebar, charts and AG Grid; theme-aware sidebar; desktop expanded or compact icon rail; mobile labelled drawer; hash-based tab routing that survives refresh.
 - **Backup & restore** — JSON backup export/import and CLEAR-gated full reset. Backups are not encrypted and contain all transactions, so keep them private.
 
 ## Tech stack
 
-- **Frontend:** React 18, Vite, AG Grid Community 34 (`ag-grid-react`), Chart.js, lucide-react, jsPDF + autoTable, `pdf-lib` (multi-month PDF merge), SheetJS (`xlsx`), `pdfjs-dist`.
+- **Frontend:** React 18, Vite, AG Grid Community 34 (`ag-grid-react`), Chart.js, lucide-react, jsPDF + autoTable, SheetJS (`xlsx`), `pdfjs-dist`.
 - **Core logic:** tested UMD modules under `js/**` (parsing, categorization, reconciliation, finance, exports, storage validation, demo data, description simplification).
-- **Backend:** Node.js ESM HTTP server (`server/`), MySQL 8 normalized schema via `mysql2`, local-only `/api/state` API.
+- **Backend:** Node.js ESM HTTP server (`server/`), MySQL 8 normalized schema via `mysql2`, per-user workspaces with auth/admin APIs, local-only `/api/state` API, Node built-in `crypto.scrypt` password hashing and hashed session tokens.
 - **Tests:** custom Node test runner (`tests/unit`, `tests/server`) and Playwright-core browser tests (`tests/react-e2e`) against a real Node server and MySQL.
 
 ## Requirements
@@ -47,6 +48,8 @@ npm start
 ```
 
 Open **http://127.0.0.1:4173**.
+
+On first visit you can create the one-time **administrator** account (manages users only; cannot open any transactions) or register a normal **user** account; each user gets their own isolated workspace. Existing statements/transactions in the runtime database are preserved and automatically assigned to **`dahiyaprateek27@gmail.com`** when that account is created/registered.
 
 On first run, `npm start` ensures the managed MySQL instance/databases/user/schema exist and writes generated credentials to `server/.env` (git-ignored). You can also run the setup explicitly:
 
@@ -76,12 +79,12 @@ If `mysqld` is not auto-detected, set `FINLENS_MYSQLD` or `FINLENS_MYSQL_BASEDIR
 | `npm run db:init` | Initialize managed MySQL instance, databases, app user and schema |
 | `npm run db:start` / `db:stop` / `db:status` | Manage/inspect the local managed MySQL instance |
 | `npm run db:reset -- --yes` | Destructively reset the managed MySQL instance and databases |
-| `npm test` | Core unit/integration/export tests (122 tests) |
-| `npm run test:db` | MySQL backend tests against `finlens_test` (26 tests) |
-| `npm run test:e2e` | Build UI, then run React browser E2E against `finlens_e2e` (24 scenarios) |
+| `npm test` | Core unit/integration/export tests (125 tests) |
+| `npm run test:db` | MySQL backend tests against `finlens_test` (35 tests) |
+| `npm run test:e2e` | Build UI, then run React browser E2E against `finlens_e2e` (28 scenarios) |
 | `npm run test:all` | Fresh build + core + DB + React E2E |
 
-Tests reset only the test databases (`finlens_test` and `finlens_e2e`); the runtime `finlens` database is not touched. Browser E2E uses system Chrome/Edge and requires the MySQL managed instance to be available. Latest recorded result: **172 passed, 0 failed** (122 core + 26 DB + 24 E2E).
+Tests reset only the test databases (`finlens_test` and `finlens_e2e`); the runtime `finlens` database is not touched. Browser E2E uses system Chrome/Edge and requires the MySQL managed instance to be available. Latest recorded result: **188 passed, 0 failed** (125 core + 35 DB + 28 E2E).
 
 ## Configuration
 
@@ -130,7 +133,7 @@ Local MySQL 8 database finlens (normalized statements/transactions/categories/ru
 index.html                 Vite entry (root div + classic core scripts + src/main.jsx)
 src/                       React UI
   components/              Sidebar, Topbar/month filter, TransactionGrid, TransactionPanel, modals, charts
-  views/                   Dashboard, Upload, Transactions, Categories, Reports, Settings
+  views/                   Auth (login/register/setup-admin), Admin (users only), Dashboard, Upload, Transactions, Categories, Reports, Settings
   lib/                     formatting, hash routing, downloads, transaction filters
   store.jsx                app state, commit queue, theme, connection screen
   theme.css                light/dark tokens, sidebar/layout, AG Grid overrides, responsive CSS
@@ -142,8 +145,8 @@ js/                        Core UMD modules (authoritative logic)
   exports.js               CSV/Excel/PDF builders
   storage.js               validation/backup + async HTTP storage
   demo.js                  sample data (Oct–Dec 2025)
-server/                    Local Node HTTP server, MySQL admin/config, managed instance
-  app.mjs, db.mjs, server.mjs, admin.mjs, config.mjs, .env.example
+server/                    Local Node HTTP server, auth/session/user management, MySQL admin/config, managed instance
+  app.mjs, db.mjs, auth.mjs, server.mjs, admin.mjs, config.mjs, .env.example
 tests/                     Core tests (run-tests.mjs, unit/), MySQL tests (server/), React E2E (react-e2e/)
 docs/                      Current documentation: run-react-upgrade/ project record + images/
 dist/                      Generated UI build (git-ignored; created by npm run build, served locally)
@@ -170,6 +173,7 @@ Add changes or bugs you find to [`BACKLOG.md`](BACKLOG.md) under **Open**; the a
 - [Issue log](docs/run-react-upgrade/issue-log.md)
 - [Test plan](docs/run-react-upgrade/test-plan.md) and [test results](docs/run-react-upgrade/test-results.md)
 - [UX review and issue list](docs/ux-review/README.md)
+- [User accounts + combined PDF feature plan](docs/feature-plans/user-accounts-and-combined-pdf.md)
 - [Documentation index](docs/README.md)
 
 ## Issue tracking
@@ -181,4 +185,5 @@ No open issues are currently tracked. The React migration issues and dashboard f
 - The server binds to loopback (`127.0.0.1`) by default; statement processing and storage stay local.
 - `server/.env`, the managed MySQL data directory, uploaded statement PDFs in `docs/`, and test artifacts are git-ignored.
 - Backup files are unencrypted JSON containing all transactions; store them privately.
+- Passwords are stored only as scrypt hashes; session cookies are HttpOnly and session tokens are stored hashed. Admins cannot access `/api/state` or any user's financial data.
 - Do not commit real bank statements, passwords or `.env` files.

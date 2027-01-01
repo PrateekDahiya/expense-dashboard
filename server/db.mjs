@@ -85,6 +85,43 @@ const DDL = [
     v VARCHAR(255) NULL,
     PRIMARY KEY (k)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS users (
+    id VARCHAR(40) NOT NULL,
+    name VARCHAR(120) NOT NULL DEFAULT '',
+    email VARCHAR(191) NOT NULL,
+    email_normalized VARCHAR(191) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(16) NOT NULL DEFAULT 'user',
+    status VARCHAR(16) NOT NULL DEFAULT 'active',
+    created_at DATETIME(3) NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    last_login_at DATETIME(3) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_users_email (email),
+    UNIQUE KEY uq_users_email_normalized (email_normalized)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS user_sessions (
+    token_hash CHAR(64) NOT NULL,
+    user_id VARCHAR(40) NOT NULL,
+    created_at DATETIME(3) NOT NULL,
+    expires_at DATETIME(3) NOT NULL,
+    last_seen_at DATETIME(3) NULL,
+    PRIMARY KEY (token_hash),
+    KEY idx_user_sessions_user_expires (user_id, expires_at),
+    CONSTRAINT fk_user_sessions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS user_settings (
+    user_id VARCHAR(40) NOT NULL,
+    theme VARCHAR(10) NOT NULL DEFAULT 'system',
+    date_order VARCHAR(3) NOT NULL DEFAULT 'DMY',
+    active_month CHAR(7) NULL,
+    account_label VARCHAR(120) NOT NULL DEFAULT '',
+    selected_months JSON NULL,
+    sidebar_mode VARCHAR(12) NOT NULL DEFAULT 'expanded',
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (user_id),
+    CONSTRAINT fk_user_settings_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS settings (
     id TINYINT NOT NULL,
     theme VARCHAR(10) NOT NULL DEFAULT 'system',
@@ -98,6 +135,7 @@ const DDL = [
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS statements (
     id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(40) NULL,
     file_name VARCHAR(512) NOT NULL DEFAULT '',
     format VARCHAR(16) NOT NULL DEFAULT '',
     file_size BIGINT NOT NULL DEFAULT 0,
@@ -110,10 +148,12 @@ const DDL = [
     sort_order INT NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     KEY idx_statements_report_month (report_month),
-    KEY idx_statements_sort_order (sort_order)
+    KEY idx_statements_sort_order (sort_order),
+    KEY idx_statements_user (user_id, sort_order)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS transactions (
     id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(40) NULL,
     statement_id VARCHAR(64) NOT NULL,
     month_key CHAR(7) NULL,
     date CHAR(10) NOT NULL,
@@ -143,10 +183,12 @@ const DDL = [
     KEY idx_transactions_statement_sort (statement_id, sort_order),
     KEY idx_transactions_month_key (month_key),
     KEY idx_transactions_category_id (category_id),
+    KEY idx_transactions_user (user_id, sort_order),
     CONSTRAINT fk_transactions_statement FOREIGN KEY (statement_id) REFERENCES statements (id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS custom_categories (
     id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(40) NULL,
     name VARCHAR(80) NOT NULL,
     kind VARCHAR(16) NOT NULL,
     color CHAR(7) NOT NULL,
@@ -155,10 +197,12 @@ const DDL = [
     created_at VARCHAR(40) NULL,
     sort_index INT NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
-    KEY idx_custom_categories_sort_index (sort_index)
+    KEY idx_custom_categories_sort_index (sort_index),
+    KEY idx_custom_categories_user (user_id, sort_index)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
   `CREATE TABLE IF NOT EXISTS rules (
     id VARCHAR(64) NOT NULL,
+    user_id VARCHAR(40) NULL,
     pattern VARCHAR(255) NOT NULL,
     match_type VARCHAR(16) NOT NULL,
     direction VARCHAR(8) NOT NULL,
@@ -167,7 +211,8 @@ const DDL = [
     enabled TINYINT(1) NOT NULL DEFAULT 1,
     sort_index INT NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
-    KEY idx_rules_sort_index (sort_index)
+    KEY idx_rules_sort_index (sort_index),
+    KEY idx_rules_user (user_id, sort_index)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
 ];
 
@@ -176,19 +221,76 @@ const ADDITIVE_SETTINGS_COLUMNS = [
   { name: 'sidebar_mode', ddl: "ALTER TABLE settings ADD COLUMN sidebar_mode VARCHAR(12) NOT NULL DEFAULT 'expanded'" }
 ];
 
+const ADDITIVE_STATE_COLUMNS = [
+  {
+    table: 'statements',
+    column: 'user_id',
+    columnDdl: 'ALTER TABLE statements ADD COLUMN user_id VARCHAR(40) NULL',
+    indexName: 'idx_statements_user',
+    indexDdl: 'ALTER TABLE statements ADD INDEX idx_statements_user (user_id, sort_order)'
+  },
+  {
+    table: 'transactions',
+    column: 'user_id',
+    columnDdl: 'ALTER TABLE transactions ADD COLUMN user_id VARCHAR(40) NULL',
+    indexName: 'idx_transactions_user',
+    indexDdl: 'ALTER TABLE transactions ADD INDEX idx_transactions_user (user_id, sort_order)'
+  },
+  {
+    table: 'custom_categories',
+    column: 'user_id',
+    columnDdl: 'ALTER TABLE custom_categories ADD COLUMN user_id VARCHAR(40) NULL',
+    indexName: 'idx_custom_categories_user',
+    indexDdl: 'ALTER TABLE custom_categories ADD INDEX idx_custom_categories_user (user_id, sort_index)'
+  },
+  {
+    table: 'rules',
+    column: 'user_id',
+    columnDdl: 'ALTER TABLE rules ADD COLUMN user_id VARCHAR(40) NULL',
+    indexName: 'idx_rules_user',
+    indexDdl: 'ALTER TABLE rules ADD INDEX idx_rules_user (user_id, sort_index)'
+  }
+];
+
+async function tableColumnSet(conn, table) {
+  const [rows] = await conn.query(
+    'SELECT COLUMN_NAME AS columnName FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+    [table]
+  );
+  return new Set((rows || []).map((row) => String(row.columnName || row.COLUMN_NAME || row.column_name || '').toLowerCase()));
+}
+
+async function tableIndexSet(conn, table) {
+  const [rows] = await conn.query(
+    'SELECT DISTINCT INDEX_NAME AS indexName FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+    [table]
+  );
+  return new Set((rows || []).map((row) => String(row.indexName || row.INDEX_NAME || row.index_name || '').toLowerCase()));
+}
+
 export async function ensureSchema(pool) {
   let conn;
   try {
     conn = await pool.getConnection();
     for (const sql of DDL) await conn.query(sql);
-    const [columnRows] = await conn.query(
-      "SELECT COLUMN_NAME AS columnName FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'settings'"
-    );
-    const existingColumns = new Set((columnRows || []).map((row) => String(row.columnName || row.COLUMN_NAME || row.column_name || '').toLowerCase()));
+    const existingSettingsColumns = await tableColumnSet(conn, 'settings');
     for (const column of ADDITIVE_SETTINGS_COLUMNS) {
-      if (!existingColumns.has(column.name)) {
+      if (!existingSettingsColumns.has(column.name)) {
         await conn.query(column.ddl);
-        existingColumns.add(column.name);
+        existingSettingsColumns.add(column.name);
+      }
+    }
+    for (const table of ['statements', 'transactions', 'custom_categories', 'rules']) {
+      const columns = await tableColumnSet(conn, table);
+      const spec = ADDITIVE_STATE_COLUMNS.find((item) => item.table === table);
+      if (!spec) continue;
+      if (!columns.has(spec.column)) {
+        await conn.query(spec.columnDdl);
+        columns.add(spec.column);
+      }
+      const indexes = await tableIndexSet(conn, table);
+      if (!indexes.has(spec.indexName.toLowerCase())) {
+        await conn.query(spec.indexDdl);
       }
     }
     await conn.query(
@@ -243,29 +345,37 @@ export function computeBytes(state) {
 }
 
 class StoreReader {
-  constructor(pool) { this.pool = pool; }
+  constructor(pool, userId) {
+    this.pool = pool;
+    this.userId = userId;
+  }
 
   async read() {
     let statementRows, transactionRows, categoryRows, ruleRows, settingsRows;
     try {
       const [st] = await this.pool.query(
-        'SELECT id, file_name, format, file_size, imported_at, parser, is_sample, report_month, meta, extraction, sort_order FROM statements ORDER BY sort_order ASC, id ASC'
+        'SELECT id, file_name, format, file_size, imported_at, parser, is_sample, report_month, meta, extraction, sort_order FROM statements WHERE user_id = ? ORDER BY sort_order ASC, id ASC',
+        [this.userId]
       );
       statementRows = st;
       const [tx] = await this.pool.query(
-        'SELECT id, statement_id, month_key, date, date_raw, description, debit_paise, credit_paise, balance_paise, balance_raw, reference, raw, category_id, category_source, category_confidence, category_reason, suggested_category_id, clarification_type, status, source, categorized_at, duplicate_suspect, duplicate_of, is_sample, sort_order, balance_for FROM transactions ORDER BY sort_order ASC, id ASC'
+        'SELECT id, statement_id, month_key, date, date_raw, description, debit_paise, credit_paise, balance_paise, balance_raw, reference, raw, category_id, category_source, category_confidence, category_reason, suggested_category_id, clarification_type, status, source, categorized_at, duplicate_suspect, duplicate_of, is_sample, sort_order, balance_for FROM transactions WHERE user_id = ? ORDER BY sort_order ASC, id ASC',
+        [this.userId]
       );
       transactionRows = tx;
       const [cc] = await this.pool.query(
-        'SELECT id, name, kind, color, sort_order, description, created_at, sort_index FROM custom_categories ORDER BY sort_index ASC, id ASC'
+        'SELECT id, name, kind, color, sort_order, description, created_at, sort_index FROM custom_categories WHERE user_id = ? ORDER BY sort_index ASC, id ASC',
+        [this.userId]
       );
       categoryRows = cc;
       const [rl] = await this.pool.query(
-        'SELECT id, pattern, match_type, direction, category_id, created_at, enabled, sort_index FROM rules ORDER BY sort_index ASC, id ASC'
+        'SELECT id, pattern, match_type, direction, category_id, created_at, enabled, sort_index FROM rules WHERE user_id = ? ORDER BY sort_index ASC, id ASC',
+        [this.userId]
       );
       ruleRows = rl;
       const [se] = await this.pool.query(
-        'SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode, updated_at FROM settings WHERE id = 1 LIMIT 1'
+        'SELECT theme, date_order, active_month, account_label, selected_months, sidebar_mode, updated_at FROM user_settings WHERE user_id = ? LIMIT 1',
+        [this.userId]
       );
       settingsRows = se;
     } catch (err) {
@@ -377,25 +487,32 @@ class StoreReader {
   }
 }
 
-export async function readState(pool) {
-  return new StoreReader(pool).read();
+function requireUserId(userId) {
+  if (typeof userId !== 'string' || !userId.trim()) {
+    throw new FinLensDbError('A user id is required for state operations.', 'invalid_input');
+  }
+  return userId;
+}
+
+export async function readState(pool, userId) {
+  return new StoreReader(pool, requireUserId(userId)).read();
 }
 
 const STATEMENT_COLUMNS = [
-  'id', 'file_name', 'format', 'file_size', 'imported_at', 'parser', 'is_sample',
+  'id', 'user_id', 'file_name', 'format', 'file_size', 'imported_at', 'parser', 'is_sample',
   'report_month', 'meta', 'extraction', 'sort_order'
 ];
 
 const TRANSACTION_COLUMNS = [
-  'id', 'statement_id', 'month_key', 'date', 'date_raw', 'description',
+  'id', 'user_id', 'statement_id', 'month_key', 'date', 'date_raw', 'description',
   'debit_paise', 'credit_paise', 'balance_paise', 'balance_raw', 'reference', 'raw',
   'category_id', 'category_source', 'category_confidence', 'category_reason',
   'suggested_category_id', 'clarification_type', 'status', 'source', 'categorized_at',
   'duplicate_suspect', 'duplicate_of', 'is_sample', 'sort_order', 'balance_for'
 ];
 
-const CATEGORY_COLUMNS = ['id', 'name', 'kind', 'color', 'sort_order', 'description', 'created_at', 'sort_index'];
-const RULE_COLUMNS = ['id', 'pattern', 'match_type', 'direction', 'category_id', 'created_at', 'enabled', 'sort_index'];
+const CATEGORY_COLUMNS = ['id', 'user_id', 'name', 'kind', 'color', 'sort_order', 'description', 'created_at', 'sort_index'];
+const RULE_COLUMNS = ['id', 'user_id', 'pattern', 'match_type', 'direction', 'category_id', 'created_at', 'enabled', 'sort_index'];
 
 function chunked(rows, size) {
   const out = [];
@@ -416,7 +533,7 @@ async function bulkInsert(conn, table, columns, rows, chunkSize = 200) {
   return [];
 }
 
-function buildStatementRows(state) {
+function buildStatementRows(state, userId) {
   const rows = [];
   const txnRowsByStatement = new Map();
   state.statements.forEach((s, statementIndex) => {
@@ -424,6 +541,7 @@ function buildStatementRows(state) {
     const extraction = s.extraction === undefined ? null : s.extraction;
     rows.push([
       String(s.id),
+      userId,
       s.fileName === undefined || s.fileName === null ? '' : String(s.fileName),
       s.format === undefined || s.format === null ? '' : String(s.format),
       s.fileSize === undefined || s.fileSize === null ? 0 : Number(s.fileSize),
@@ -438,6 +556,7 @@ function buildStatementRows(state) {
     const txns = Array.isArray(s.transactions) ? s.transactions : [];
     const txnRows = txns.map((t, txnIndex) => [
       String(t.id),
+      userId,
       String(s.id),
       t.monthKey === undefined || t.monthKey === null ? null : String(t.monthKey),
       String(t.date),
@@ -473,9 +592,10 @@ function buildStatementRows(state) {
   return { statementRows: rows, transactionRows: allTxnRows };
 }
 
-function buildCategoryRows(state) {
+function buildCategoryRows(state, userId) {
   return state.customCategories.map((c, index) => [
     String(c.id),
+    userId,
     String(c.name),
     String(c.kind),
     String(c.color),
@@ -486,9 +606,10 @@ function buildCategoryRows(state) {
   ]);
 }
 
-function buildRuleRows(state) {
+function buildRuleRows(state, userId) {
   return state.rules.map((r, index) => [
     String(r.id),
+    userId,
     String(r.pattern),
     String(r.match),
     String(r.direction),
@@ -499,15 +620,16 @@ function buildRuleRows(state) {
   ]);
 }
 
-export async function replaceState(pool, state) {
+export async function replaceState(pool, userId, state) {
+  const uid = requireUserId(userId);
   const valid = storage.validateState(state);
   if (!valid || !valid.ok) throw invalidState(valid && valid.error ? valid.error : 'State is invalid.');
   const bytes = computeBytes(state);
   const now = new Date();
   const updatedAt = now.toISOString();
-  const { statementRows, transactionRows } = buildStatementRows(state);
-  const categoryRows = buildCategoryRows(state);
-  const ruleRows = buildRuleRows(state);
+  const { statementRows, transactionRows } = buildStatementRows(state, uid);
+  const categoryRows = buildCategoryRows(state, uid);
+  const ruleRows = buildRuleRows(state, uid);
 
   let conn;
   let lockAcquired = false;
@@ -534,20 +656,20 @@ export async function replaceState(pool, state) {
 
     try {
       await conn.beginTransaction();
-      await conn.query('DELETE FROM transactions');
-      await conn.query('DELETE FROM statements');
-      await conn.query('DELETE FROM custom_categories');
-      await conn.query('DELETE FROM rules');
+      await conn.query('DELETE FROM transactions WHERE user_id = ?', [uid]);
+      await conn.query('DELETE FROM statements WHERE user_id = ?', [uid]);
+      await conn.query('DELETE FROM custom_categories WHERE user_id = ?', [uid]);
+      await conn.query('DELETE FROM rules WHERE user_id = ?', [uid]);
       const s = state.settings || {};
       const selectedMonths = Array.isArray(s.selectedMonths) ? s.selectedMonths : [];
       const sidebarMode = s.sidebarMode === 'compact' ? 'compact' : 'expanded';
       const activeMonth = s.activeMonth === undefined ? null : s.activeMonth;
       const accountLabel = s.accountLabel || '';
       await conn.query(
-        'INSERT INTO settings (id, theme, date_order, active_month, account_label, selected_months, sidebar_mode, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?) ' +
+        'INSERT INTO user_settings (user_id, theme, date_order, active_month, account_label, selected_months, sidebar_mode, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ' +
         'ON DUPLICATE KEY UPDATE theme = ?, date_order = ?, active_month = ?, account_label = ?, selected_months = ?, sidebar_mode = ?, updated_at = ?',
         [
-          s.theme, s.dateOrder, activeMonth, accountLabel, JSON.stringify(selectedMonths), sidebarMode, now,
+          uid, s.theme, s.dateOrder, activeMonth, accountLabel, JSON.stringify(selectedMonths), sidebarMode, now,
           s.theme, s.dateOrder, activeMonth, accountLabel, JSON.stringify(selectedMonths), sidebarMode, now
         ]
       );
@@ -569,10 +691,42 @@ export async function replaceState(pool, state) {
   }
 }
 
-export async function resetState(pool) {
+export async function resetState(pool, userId) {
+  const uid = requireUserId(userId);
   const state = storage.defaultState();
-  const result = await replaceState(pool, state);
+  const result = await replaceState(pool, uid, state);
   return { state, bytes: result.bytes, updatedAt: result.updatedAt };
+}
+
+export const TEST_DATABASES = ['finlens_test', 'finlens_e2e'];
+
+export async function resetAllData(pool) {
+  let conn;
+  try {
+    conn = await pool.getConnection();
+    const [rows] = await conn.query('SELECT DATABASE() AS dbName');
+    const dbName = rows && rows[0] ? String(rows[0].dbName || '') : '';
+    if (TEST_DATABASES.indexOf(dbName) === -1) {
+      throw new FinLensDbError('resetAllData is only allowed on test databases (finlens_test / finlens_e2e).', 'reset_forbidden');
+    }
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM transactions');
+    await conn.query('DELETE FROM statements');
+    await conn.query('DELETE FROM custom_categories');
+    await conn.query('DELETE FROM rules');
+    await conn.query('DELETE FROM user_settings');
+    await conn.query('DELETE FROM user_sessions');
+    await conn.query('DELETE FROM users');
+    await conn.query('DELETE FROM settings');
+    await conn.commit();
+    return { ok: true, database: dbName };
+  } catch (err) {
+    if (conn) { try { await conn.rollback(); } catch (e) { /* ignore */ } }
+    if (err instanceof FinLensDbError) throw err;
+    throw classifyDbError(err);
+  } finally {
+    if (conn) { try { conn.release(); } catch (e) { /* ignore */ } }
+  }
 }
 
 export async function ping(pool) {

@@ -1,5 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { loadServerState, saveServerState } from './api.js';
+import {
+  loadServerState, saveServerState,
+  getAuthStatus, getMe, setupAdmin as apiSetupAdmin, register as apiRegister,
+  login as apiLogin, logout as apiLogout
+} from './api.js';
 import { Icon } from './icons.jsx';
 import { toastAllowed } from './lib/toastConfig.js';
 
@@ -34,13 +38,19 @@ let toastCounter = 0;
 export function AppProvider({ children }) {
   const [state, setState] = useState(null);
   const [storageInfo, setStorageInfo] = useState(null);
-  const [connectionStatus, setConnectionStatus] = useState('connecting');
+  const [connectionStatus, setConnectionStatus] = useState('idle');
   const [connectionError, setConnectionError] = useState('');
   const [toasts, setToasts] = useState([]);
   const [actualTheme, setActualTheme] = useState('light');
+  const [authUser, setAuthUser] = useState(null);
+  const [authStatus, setAuthStatus] = useState({ hasUsers: false, hasAdmin: false });
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
   const stateRef = useRef(null);
   const queueRef = useRef(Promise.resolve());
   const connectingRef = useRef(false);
+  const bootRef = useRef(false);
 
   const removeToast = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), []);
 
@@ -57,6 +67,14 @@ export function AppProvider({ children }) {
     setState(next);
   }, []);
 
+  const clearAuthSession = useCallback(() => {
+    applyState(null);
+    setStorageInfo(null);
+    setAuthUser(null);
+    setConnectionStatus('idle');
+    setConnectionError('');
+  }, [applyState]);
+
   const connect = useCallback(async () => {
     if (connectingRef.current) return false;
     connectingRef.current = true;
@@ -69,6 +87,10 @@ export function AppProvider({ children }) {
       loaded = { ok: false, error: "Could not reach the local FinLens server. Start it with \"npm start\", then retry." };
     }
     connectingRef.current = false;
+    if (loaded && !loaded.ok && loaded.code === 'unauthenticated') {
+      clearAuthSession();
+      return false;
+    }
     if (!loaded || !loaded.ok) {
       setConnectionError((loaded && loaded.error) || "The local FinLens server or MySQL database is not reachable.");
       setConnectionStatus('error');
@@ -82,13 +104,142 @@ export function AppProvider({ children }) {
     try {
       if (JSON.stringify(normalized) !== JSON.stringify(loaded.state)) {
         const saved = await saveServerState(normalized);
+        if (saved && !saved.ok && saved.code === 'unauthenticated') {
+          clearAuthSession();
+          return false;
+        }
         if (saved && saved.ok && saved.storage) setStorageInfo(saved.storage);
       }
     } catch (e) { /* ignore normalization save failure; user can still work */ }
     return true;
-  }, [applyState]);
+  }, [applyState, clearAuthSession]);
 
-  useEffect(() => { connect(); }, [connect]);
+  const loadAuth = useCallback(async ({ initial = false } = {}) => {
+    if (initial) setAuthLoading(true);
+    const [meRes, statusRes] = await Promise.all([getMe(), getAuthStatus()]);
+    if (statusRes.ok) {
+      setAuthStatus({ hasUsers: !!statusRes.data.hasUsers, hasAdmin: !!statusRes.data.hasAdmin });
+    }
+    const networkFail = meRes.status === 0 || (!statusRes.ok && statusRes.status === 0);
+    if (networkFail) {
+      const message = meRes.error || statusRes.error || 'Could not reach the local FinLens server.';
+      setAuthError(message);
+      if (initial) setAuthLoading(false);
+      return { ok: false, error: message, code: 'network_error' };
+    }
+    if (!meRes.ok && meRes.status !== 401) {
+      const message = meRes.error || 'Could not verify your session.';
+      setAuthError(message);
+      if (initial) setAuthLoading(false);
+      return { ok: false, error: message, code: meRes.code };
+    }
+    if (!meRes.ok && meRes.status === 401 && !statusRes.ok) {
+      const message = statusRes.error || 'Could not reach the local FinLens server.';
+      setAuthError(message);
+      if (initial) setAuthLoading(false);
+      return { ok: false, error: message, code: statusRes.code };
+    }
+    setAuthError('');
+    const user = meRes.ok ? meRes.data.user : null;
+    setAuthUser(user);
+    if (initial) setAuthLoading(false);
+    if (!user) {
+      applyState(null);
+      setStorageInfo(null);
+      return { ok: true, user: null };
+    }
+    if (user.role === 'admin') {
+      applyState(null);
+      setStorageInfo(null);
+      setConnectionStatus('ready');
+      setConnectionError('');
+      return { ok: true, user };
+    }
+    await connect();
+    return { ok: true, user };
+  }, [applyState, connect]);
+
+  const refreshAuth = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      return await loadAuth({ initial: false });
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [loadAuth]);
+
+  const refreshAuthStatus = useCallback(async () => {
+    const res = await getAuthStatus();
+    if (res.ok) setAuthStatus({ hasUsers: !!res.data.hasUsers, hasAdmin: !!res.data.hasAdmin });
+    return res;
+  }, []);
+
+  const applyAuthUser = useCallback(async (user) => {
+    setAuthUser(user);
+    setAuthError('');
+    setAuthStatus((prev) => {
+      const base = prev || { hasUsers: false, hasAdmin: false };
+      return { hasUsers: true, hasAdmin: base.hasAdmin || user.role === 'admin' };
+    });
+    if (user.role === 'admin') {
+      applyState(null);
+      setStorageInfo(null);
+      setConnectionStatus('ready');
+      setConnectionError('');
+      return;
+    }
+    applyState(null);
+    setStorageInfo(null);
+    await connect();
+  }, [applyState, connect]);
+
+  const setupAdmin = useCallback(async (input) => {
+    setAuthBusy(true);
+    let res;
+    try { res = await apiSetupAdmin(input); } finally { setAuthBusy(false); }
+    if (!res.ok) return { ok: false, error: res.error, code: res.code, status: res.status };
+    await applyAuthUser(res.data.user);
+    return { ok: true, user: res.data.user };
+  }, [applyAuthUser]);
+
+  const register = useCallback(async (input) => {
+    setAuthBusy(true);
+    let res;
+    try { res = await apiRegister(input); } finally { setAuthBusy(false); }
+    if (!res.ok) return { ok: false, error: res.error, code: res.code, status: res.status };
+    await applyAuthUser(res.data.user);
+    return { ok: true, user: res.data.user };
+  }, [applyAuthUser]);
+
+  const login = useCallback(async (input) => {
+    setAuthBusy(true);
+    let res;
+    try { res = await apiLogin(input); } finally { setAuthBusy(false); }
+    if (!res.ok) return { ok: false, error: res.error, code: res.code, status: res.status };
+    await applyAuthUser(res.data.user);
+    return { ok: true, user: res.data.user };
+  }, [applyAuthUser]);
+
+  const logout = useCallback(async () => {
+    setAuthBusy(true);
+    let res;
+    try {
+      res = await apiLogout();
+    } catch (e) {
+      res = { ok: false, error: 'Could not reach the local server.' };
+    } finally {
+      setAuthBusy(false);
+    }
+    clearAuthSession();
+    setAuthError('');
+    return res;
+  }, [clearAuthSession]);
+
+  useEffect(() => {
+    if (bootRef.current) return;
+    bootRef.current = true;
+    loadAuth({ initial: true });
+  }, [loadAuth]);
 
   const commit = useCallback((mutator) => {
     const run = async () => {
@@ -111,8 +262,15 @@ export function AppProvider({ children }) {
         saved = { ok: false, error: 'Could not reach the local server. Your change was not saved.' };
       }
       if (!saved || !saved.ok) {
-        showToast((saved && saved.error) || 'Could not save your changes.', 'error');
-        return { ok: false, error: saved && saved.error };
+        const code = saved && saved.code;
+        const msg = (saved && saved.error) || 'Could not save your changes.';
+        if (code === 'unauthenticated') {
+          clearAuthSession();
+          showToast('Your session expired. Please sign in again.', 'error');
+        } else {
+          showToast(msg, 'error');
+        }
+        return { ok: false, error: msg, code };
       }
       applyState(next);
       if (saved.storage) setStorageInfo(saved.storage);
@@ -121,7 +279,7 @@ export function AppProvider({ children }) {
     const p = queueRef.current.then(run, run);
     queueRef.current = p.catch(() => {});
     return p;
-  }, [applyState, showToast]);
+  }, [applyState, clearAuthSession, showToast]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -139,18 +297,15 @@ export function AppProvider({ children }) {
 
   const value = useMemo(() => ({
     state, storageInfo, connectionStatus, connectionError, commit, connect, showToast, actualTheme,
+    authUser, authStatus, authLoading, authBusy, authError,
+    refreshAuth, refreshAuthStatus, setupAdmin, register, login, logout,
     selectedMonths: (state && state.settings.selectedMonths) || [],
     months: state ? window.FinLens.calculations.getAvailableMonths(state) : []
-  }), [state, storageInfo, connectionStatus, connectionError, commit, connect, showToast, actualTheme]);
-
-  if (!state) {
-    // Before first successful load, render a minimal connecting/error placeholder.
-    return (
-      <AppContext.Provider value={value}>
-        <ConnectionScreen connecting={connectionStatus === 'connecting'} error={connectionError} onRetry={connect} />
-      </AppContext.Provider>
-    );
-  }
+  }), [
+    state, storageInfo, connectionStatus, connectionError, commit, connect, showToast, actualTheme,
+    authUser, authStatus, authLoading, authBusy, authError,
+    refreshAuth, refreshAuthStatus, setupAdmin, register, login, logout
+  ]);
 
   return (
     <AppContext.Provider value={value}>

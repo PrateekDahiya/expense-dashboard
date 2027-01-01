@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useApp } from './store.jsx';
+import { useApp, ConnectionScreen } from './store.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import DashboardView from './views/DashboardView.jsx';
@@ -8,9 +8,55 @@ import TransactionsView from './views/TransactionsView.jsx';
 import CategoriesView from './views/CategoriesView.jsx';
 import ReportsView from './views/ReportsView.jsx';
 import SettingsView from './views/SettingsView.jsx';
+import AuthView from './views/AuthView.jsx';
+import AdminApp from './views/AdminView.jsx';
 import { hashForView, viewFromHash, VIEW_IDS } from './lib/hashRoute.js';
 
 export default function App() {
+  const {
+    state, authUser, authLoading, authError, connectionStatus, connectionError,
+    connect, refreshAuth, logout, authBusy
+  } = useApp();
+
+  useEffect(() => {
+    window.FinLens.react = Object.assign({}, window.FinLens.react || {}, {
+      getState: () => state,
+      getUser: () => authUser
+    });
+  }, [state, authUser]);
+
+  if (authLoading) {
+    return (
+      <div className="auth-loading-screen" data-testid="auth-loading">
+        <span className="spinner" aria-hidden="true" />
+        <div>
+          <h2>FinLens</h2>
+          <p className="muted">Checking your session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    if (authError) {
+      return <ConnectionScreen connecting={authBusy} error={authError} onRetry={refreshAuth} />;
+    }
+    return <AuthView />;
+  }
+
+  if (authUser.role === 'admin') {
+    return <AdminApp />;
+  }
+
+  if (!state) {
+    const connecting = connectionStatus === 'connecting' || connectionStatus === 'idle';
+    return <ConnectionScreen connecting={connecting} error={connectionError} onRetry={connect} />;
+  }
+
+  return <UserShell authUser={authUser} logout={logout} authBusy={authBusy} />;
+}
+
+function UserShell({ authUser, logout, authBusy }) {
   const { state, commit, showToast, months, connectionStatus, connectionError, connect } = useApp();
   const [view, setView] = useState(() => viewFromHash(window.location.hash));
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -38,10 +84,6 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-
-  useEffect(() => {
-    window.FinLens.react = { getState: () => state };
-  }, [state]);
 
   useEffect(() => {
     if (!drawerOpen) return undefined;
@@ -87,6 +129,9 @@ export default function App() {
         onCloseDrawer={() => setDrawerOpen(false)}
         pendingTotal={pendingTotal}
         busy={compactBusy}
+        user={authUser}
+        onLogout={logout}
+        logoutBusy={authBusy}
       />
       <div className="app-main">
         <Topbar view={view} onMenu={() => setDrawerOpen(true)} onNavigate={navigate} connectionStatus={connectionStatus} connectionError={connectionError} onRetry={connect} />

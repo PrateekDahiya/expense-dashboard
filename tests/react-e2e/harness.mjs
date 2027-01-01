@@ -102,6 +102,48 @@ export async function openApp(t, opts = {}) {
   await waitAppReady(page);
 }
 
+export const E2E_USER = { name: 'E2E User', email: 'e2e-user@finlens.test', password: 'finlens-e2e-pass' };
+
+export async function waitAuthReady(page) {
+  await page.waitForSelector('[data-testid="auth-screen"]', { timeout: 15000 });
+}
+
+export async function waitAdminReady(page) {
+  await page.waitForSelector('[data-testid="admin-view"]', { timeout: 15000 });
+  await page.waitForFunction(() => {
+    const u = window.FinLens && window.FinLens.react && window.FinLens.react.getUser && window.FinLens.react.getUser();
+    return !!(u && u.role === 'admin');
+  }, null, { timeout: 10000 });
+}
+
+export async function openAuth(t) {
+  const page = t.page;
+  await page.goto(t.baseUrl + '/', { waitUntil: 'load' });
+  await waitAuthReady(page);
+}
+
+export async function apiAuthPost(context, baseUrl, path, data) {
+  const res = await context.request.post(baseUrl + path, data === undefined ? {} : { data });
+  let body = null;
+  try { body = await res.json(); } catch (e) { body = null; }
+  return { ok: res.ok(), status: res.status(), body };
+}
+
+export async function apiRegister(context, baseUrl, user) {
+  return apiAuthPost(context, baseUrl, '/api/auth/register', user);
+}
+
+export async function apiLogin(context, baseUrl, credentials) {
+  return apiAuthPost(context, baseUrl, '/api/auth/login', credentials);
+}
+
+export async function apiLogout(context, baseUrl) {
+  const res = await context.request.post(baseUrl + '/api/auth/logout');
+  let body = null;
+  try { body = await res.json(); } catch (e) { body = null; }
+  return { ok: res.ok(), status: res.status(), body };
+}
+
 export async function waitDashboardReady(page) {
   await page.waitForSelector('.stat-grid', { timeout: 10000 });
   await page.waitForFunction(() => {
@@ -419,6 +461,15 @@ export async function runAll({ browser, baseUrl, fixtures, resetState }) {
         acceptDownloads: true,
         colorScheme: def.colorScheme || 'light'
       });
+      if (!def.noAuth) {
+        const reg = await context.request.post(baseUrl + '/api/auth/register', { data: E2E_USER });
+        if (!reg.ok()) {
+          const detail = await reg.text().catch(() => '');
+          fail('Auto-register E2E user failed: HTTP ' + reg.status() + ' ' + detail);
+        }
+        const cookies = await context.cookies();
+        if (!cookies.some((c) => c.name === 'finlens_session')) fail('Auto-register did not set the finlens_session cookie');
+      }
       page = await context.newPage();
       page.setDefaultTimeout(8000);
       page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()); });

@@ -114,4 +114,9 @@
 - **U-10:** new `buildCombinedPdfReport` integrated multi-month PDF + download wiring, removed `pdf-lib` merge/dependency, CPDF unit tests + updated R15.
 - **Verification:** `npm run test:all` → core 125, DB 35, React E2E 28 (188 passed, 0 failed). Runtime `finlens` data preserved; existing rows remain unowned until `dahiyaprateek27@gmail.com` is created.
 
+## 2027-01-01 — UI improvements UI-01…UI-16 (user: "do all")
+- Planned in `docs/feature-plans/ui-improvements-plan.md` after the UI review proposals in `docs/ux-review/ui-improvements.md`; all 16 implemented:
+  - Sidebar profile popover (UI-01); admin mobile cards + desktop summary/action layout (UI-02/03); top-center toasts (UI-04); dashboard jump chips/balanced columns (UI-05); gradient charts/soft dark palette/single-month compact charts (UI-06); grouped 8 stat cards (UI-07); top-8 + Other category chart with Show all + multi-category drill filter (UI-08); compact Transactions toolbar with inline meta/totals (UI-09/11); grid density toggle via `src/lib/gridDensity.js` (UI-10); compact single-month Reports + KPI icons (UI-12); grouped collapsible Categories sections (UI-13); centered Settings with section chips (UI-14); password show/hide + strength + sticky admin modal footer (UI-15); typography/transitions/skeleton/focus polish (UI-16).
+- E2E tests updated for new interactions (profile menu logout, admin mobile cards, balanced dashboard layout, density/show-all/compact UI assertions); `npm run test:all` → core 125, DB 35, E2E 28 (188 passed). Screenshots re-reviewed for desktop light/dark and mobile auth/admin.
+
 (End of run log.)

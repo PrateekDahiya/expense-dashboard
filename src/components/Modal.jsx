@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '../icons.jsx';
 
-export function Modal({ title, subtitle, size, children, footer, onClose, testId = 'modal', labelledBy }) {
+export function Modal({ title, subtitle, size, children, footer, onClose, testId = 'modal', labelledBy, className }) {
   const modalRef = useRef(null);
   const lastFocus = useRef(null);
   useEffect(() => {
@@ -32,7 +32,7 @@ export function Modal({ title, subtitle, size, children, footer, onClose, testId
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose && onClose(); }}>
-      <div ref={modalRef} className={'modal' + (size ? ' ' + size : '')} role="dialog" aria-modal="true" aria-label={title} aria-labelledby={labelledBy} tabIndex={-1} data-testid={testId}>
+      <div ref={modalRef} className={'modal' + (size ? ' ' + size : '') + (className ? ' ' + className : '')} role="dialog" aria-modal="true" aria-label={title} aria-labelledby={labelledBy} tabIndex={-1} data-testid={testId}>
         <div className="modal-head">
           <div className="grow">
             <h2>{title}</h2>

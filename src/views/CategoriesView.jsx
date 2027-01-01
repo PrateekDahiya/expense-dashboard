@@ -9,13 +9,20 @@ const KIND_HELP = { expense: 'Counts as spending.', income: 'Counts as income.',
 const MATCH_LABEL = { contains: 'Contains', equals: 'Equals', startsWith: 'Starts with', regex: 'Regular expression' };
 const DIR_LABEL = { any: 'Any direction', debit: 'Debit only', credit: 'Credit only' };
 
+const CAT_ICON_BY_ID = {
+  groceries: 'shoppingBag', 'food-dining': 'utensils', family: 'users', rent: 'home', tiffin: 'utensils',
+  travel: 'plane', 'uber-rapido': 'car', shopping: 'shoppingBag', entertainment: 'clapperboard',
+  'bills-utilities': 'zap', 'mobile-recharge': 'phone', healthcare: 'heartPulse', 'personal-care': 'dumbbell',
+  education: 'graduationCap', subscriptions: 'clapperboard', 'atm-withdrawals': 'banknote',
+  'personal-transfers': 'users', 'other-expenses': 'tag', salary: 'briefcase',
+  'freelance-other-income': 'briefcase', 'bank-interest': 'piggyBank', 'other-credits': 'dollar',
+  refunds: 'refresh', reimbursements: 'receipt', 'personal-transfers-received': 'users',
+  'internal-transfer': 'transactions'
+};
+const KIND_ICON = { expense: 'receipt', income: 'trendUp', refund: 'refresh', reimbursement: 'receipt', 'transfer-in': 'users', excluded: 'transactions' };
+
 function catIcon(c) {
-  if (c.id === 'rent') return 'home';
-  if (c.id === 'tiffin') return 'utensils';
-  if (c.kind === 'income' || c.id === 'salary') return 'trendUp';
-  if (c.kind === 'transfer-in' || c.id === 'personal-transfers') return 'users';
-  if (c.kind === 'excluded') return 'transactions';
-  return 'tag';
+  return CAT_ICON_BY_ID[c.id] || KIND_ICON[c.kind] || 'tag';
 }
 
 function CategoryModal({ existing, onClose }) {
@@ -214,6 +221,7 @@ export default function CategoriesView() {
   const [deletingRule, setDeletingRule] = useState(null);
   const [busy, setBusy] = useState(false);
   const [catQuery, setCatQuery] = useState('');
+  const [expandedSections, setExpandedSections] = useState({ custom: true, expense: true, income: true, excluded: true });
 
   const usage = useMemo(() => calc.categoryUsage(state, selectedMonths), [state, selectedMonths, calc]);
   const cats = useMemo(() => engine.getCategories(state).filter((c) => !c.system), [state, engine]);
@@ -222,6 +230,16 @@ export default function CategoriesView() {
     if (!q) return cats;
     return cats.filter((c) => [c.name, c.description || '', KIND_LABEL[c.kind] || ''].join(' ').toLowerCase().includes(q));
   }, [cats, catQuery]);
+  const sections = useMemo(() => {
+    const custom = filteredCats.filter((c) => !c.builtin);
+    const builtin = filteredCats.filter((c) => c.builtin);
+    return [
+      { key: 'custom', label: 'Custom', icon: 'sparkles', note: 'Your own categories', cats: custom },
+      { key: 'expense', label: 'Expenses', icon: 'receipt', note: 'Spending categories', cats: builtin.filter((c) => c.kind === 'expense') },
+      { key: 'income', label: 'Income', icon: 'trendUp', note: 'Income, refunds & transfers', cats: builtin.filter((c) => c.kind !== 'expense' && c.kind !== 'excluded') },
+      { key: 'excluded', label: 'Excluded', icon: 'shield', note: 'Not income or spending', cats: builtin.filter((c) => c.kind === 'excluded') }
+    ].filter((s) => s.cats.length > 0);
+  }, [filteredCats]);
   const customCount = state.customCategories.length;
   const selectedLabel = selectedMonths.length === 1 ? monthLabel(selectedMonths[0], true) : selectedMonths.length + ' months';
   const catMap = useMemo(() => engine.categoryMap(state), [state, engine]);
@@ -282,29 +300,61 @@ export default function CategoriesView() {
         </div>
         {catQuery ? <button type="button" className="link-btn" data-testid="category-search-clear" onClick={() => setCatQuery('')}>Clear search</button> : null}
       </div>
-      <div className="category-grid">
-        {filteredCats.length ? filteredCats.map((c) => {
-          const u = usage[c.id] || { allCount: 0, monthCount: 0, monthTotalPaise: 0 };
-          const custom = !c.builtin;
-          const desc = custom && c.description === 'Custom category.' ? KIND_HELP[c.kind] : c.description;
-          return (
-            <div key={c.id} className={'category-card' + (custom ? ' custom' : '')} data-testid={'category-card-' + c.id}>
-              <div className="cat-card-head">
-                <span className="cat-color" style={{ '--cat': c.color }}><Icon name={catIcon(c)} size={16} /></span>
-                <div className="cat-title"><strong>{c.name}</strong><span>{KIND_LABEL[c.kind] || c.kind} · {custom ? 'Custom' : 'Built-in'}</span></div>
-                {custom ? (
-                  <div className="cat-actions">
-                    <button type="button" className="icon-btn sm" data-testid={'cat-edit-' + c.id} title="Edit category" aria-label={'Edit ' + c.name} onClick={() => setCatModal({ existing: c })}><Icon name="edit" size={14} /></button>
-                    <button type="button" className="icon-btn sm danger" data-testid={'cat-delete-' + c.id} title="Delete category" aria-label={'Delete ' + c.name} onClick={() => setDeletingCat(c)}><Icon name="trash" size={14} /></button>
+      {filteredCats.length ? (
+        <div className="category-sections" data-testid="category-sections">
+          {sections.map((section) => {
+            const isOpen = !!(catQuery.trim() || expandedSections[section.key]);
+            return (
+              <section key={section.key} className={'category-section' + (isOpen ? ' open' : '')} data-testid={'category-section-' + section.key}>
+                <button
+                  type="button"
+                  className="category-section-head"
+                  data-testid={'cat-section-' + section.key}
+                  aria-expanded={isOpen}
+                  onClick={() => { if (!catQuery.trim()) setExpandedSections((prev) => ({ ...prev, [section.key]: !prev[section.key] })); }}
+                >
+                  <span className="category-section-title">
+                    <span className="category-section-icon"><Icon name={section.icon} size={15} /></span>
+                    <strong>{section.label}</strong>
+                    <span className="badge neutral">{section.cats.length}</span>
+                    <span className="category-section-note">{section.note}</span>
+                  </span>
+                  <span className="category-section-chevron"><Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={16} /></span>
+                </button>
+                {isOpen ? (
+                  <div className="category-grid">
+                    {section.cats.map((c) => {
+                      const u = usage[c.id] || { allCount: 0, monthCount: 0, monthTotalPaise: 0 };
+                      const custom = !c.builtin;
+                      const desc = custom && c.description === 'Custom category.' ? KIND_HELP[c.kind] : c.description;
+                      return (
+                        <div key={c.id} className={'category-card' + (custom ? ' custom' : '')} data-testid={'category-card-' + c.id}>
+                          <div className="cat-card-head">
+                            <span className="cat-color" style={{ '--cat': c.color }}><Icon name={catIcon(c)} size={16} /></span>
+                            <div className="cat-title"><strong>{c.name}</strong><span>{KIND_LABEL[c.kind] || c.kind} · {custom ? 'Custom' : 'Built-in'}</span></div>
+                            {custom ? (
+                              <div className="cat-actions">
+                                <button type="button" className="icon-btn sm" data-testid={'cat-edit-' + c.id} title="Edit category" aria-label={'Edit ' + c.name} onClick={() => setCatModal({ existing: c })}><Icon name="edit" size={14} /></button>
+                                <button type="button" className="icon-btn sm danger" data-testid={'cat-delete-' + c.id} title="Delete category" aria-label={'Delete ' + c.name} onClick={() => setDeletingCat(c)}><Icon name="trash" size={14} /></button>
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="cat-desc">{desc}</div>
+                          <div className="cat-usage"><span><strong>{u.allCount}</strong> txn{u.allCount === 1 ? '' : 's'} total</span><span>{selectedLabel} <strong>{formatINR(u.monthTotalPaise)}</strong></span></div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : null}
-              </div>
-              <div className="cat-desc">{desc}</div>
-              <div className="cat-usage"><span><strong>{u.allCount}</strong> txn{u.allCount === 1 ? '' : 's'} total</span><span>{selectedLabel} <strong>{formatINR(u.monthTotalPaise)}</strong></span></div>
-            </div>
-          );
-        }) : <div className="callout info" style={{ gridColumn: '1 / -1' }}><Icon name="info" size={16} /><div>No categories match “{catQuery}”. <button type="button" className="link-btn" onClick={() => setCatQuery('')}>Clear search</button></div></div>}
-      </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="category-grid">
+          <div className="callout info" style={{ gridColumn: '1 / -1' }}><Icon name="info" size={16} /><div>No categories match “{catQuery}”. <button type="button" className="link-btn" onClick={() => setCatQuery('')}>Clear search</button></div></div>
+        </div>
+      )}
 
       <div className="section-head">
         <div><h2>Saved rules</h2><p>{plural(state.rules.length, 'rule', 'rules')} · run before built-in rules.</p></div>

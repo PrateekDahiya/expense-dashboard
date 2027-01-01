@@ -147,6 +147,30 @@ test('R08', 'AG Grid: sorting, column filters, number filter, pagination/page si
   await clearMainFilters(page, 'transactions');
   await page.waitForFunction(() => window.FinLens.grids.transactions.getDisplayedRowCount() === 28, null, { timeout: 4000 });
   assertEq(await page.locator('.filter-chip').count(), 0, 'no chips after clear');
+  const totalsText = await page.locator('[data-testid="tx-totals-transactions"]').innerText();
+  assertIncludes(totalsText, 'Debits', 'filtered totals show debits');
+  assertIncludes(totalsText, 'Credits', 'filtered totals show credits');
+  assertIncludes(totalsText, 'Net', 'filtered totals show net');
+  assertIncludes(totalsText, '₹45,045.00', 'filtered totals debit amount');
+  assertIncludes(totalsText, '₹97,889.00', 'filtered totals credit amount');
+  assertIncludes(totalsText, '+₹52,844.00', 'filtered totals net amount');
+  assert(await page.locator('[data-testid="tx-density-transactions"]').isVisible(), 'density toggle visible in toolbar');
+  assertEq(await page.locator('[data-testid="tx-density-transactions"]').getAttribute('aria-pressed'), 'false', 'comfortable density default');
+  const comfortableRowHeight = await page.evaluate(() => {
+    const row = document.querySelector('[data-testid="transactions-grid"] .ag-center-cols-container .ag-row');
+    return row ? row.getBoundingClientRect().height : 0;
+  });
+  assert(Math.abs(comfortableRowHeight - 64) <= 2, `default row height is 64 (got ${comfortableRowHeight})`);
+  await page.click('[data-testid="tx-density-transactions"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="transactions-grid"]').classList.contains('density-compact'), null, { timeout: 4000 });
+  await page.waitForFunction(() => {
+    const row = document.querySelector('[data-testid="transactions-grid"] .ag-center-cols-container .ag-row');
+    return !!(row && Math.abs(row.getBoundingClientRect().height - 54) <= 2);
+  }, null, { timeout: 4000 });
+  assertEq(await page.locator('[data-testid="tx-density-transactions"]').getAttribute('aria-pressed'), 'true', 'compact density pressed');
+  assertEq(await page.evaluate(() => window.FinLens.react.getState().settings.gridDensity), undefined, 'density is session-only and not persisted in state');
+  await page.click('[data-testid="tx-density-transactions"]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="transactions-grid"]').classList.contains('density-compact'), null, { timeout: 4000 });
   await t.screenshot('r08-grid.png');
 });
 

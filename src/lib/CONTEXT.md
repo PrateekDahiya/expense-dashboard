@@ -11,6 +11,7 @@ Small browser-side helper modules used by components/views. They adapt core `win
 | `download.js` | Browser download triggers: CSV and Excel via `FinLens.exports.buildTransactionsCsv`/`buildTransactionsWorkbook` (+ bundled `xlsx`), per-month PDF via `buildPdfReport` (+ jsPDF/autotable, `window.FinLensFonts`), JSON backup via `FinLens.storage.exportBackup` |
 | `txFilters.js` | In-memory module filter store (`getStoredFilters`/`setStoredFilters`/`resetStoredFilters`); `filterTransactions` implements main top filters (search matches original + simplified + reference, category/pending, direction, status, date range); `filterChips`, `categoryMapOf`, `effectivePending`, `txnSource`, `hasActiveFilters` |
 | `toastConfig.js` | Toast verbosity config: `getToastMode()` / `toastAllowed(priority, type)`. Modes `important` (default: errors + `priority='main'` calls only), `all` (every toast), `off` (no toasts). Override with `?toasts=all|off` query param or `window.FINLENS_TOAST_MODE` before load; used by `src/store.jsx`. |
+| `gridDensity.js` | Session-scoped AG Grid density preference (`comfortable` default / `compact`), subscribe/toggle helpers; no persistence/DB writes; used by TransactionPanel/TransactionGrid/theme CSS. |
 
 ## Notes
 

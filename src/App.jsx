@@ -27,11 +27,15 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="auth-loading-screen" data-testid="auth-loading">
-        <span className="spinner" aria-hidden="true" />
-        <div>
-          <h2>FinLens</h2>
-          <p className="muted">Checking your session…</p>
+      <div className="auth-loading-screen" data-testid="auth-loading" aria-busy="true">
+        <div className="auth-loading-card">
+          <span className="brand-mark" aria-hidden="true">F</span>
+          <div className="skeleton-lines">
+            <span className="skeleton skeleton-title" />
+            <span className="skeleton skeleton-line" />
+            <span className="skeleton skeleton-line short" />
+            <span className="muted small">Checking your session…</span>
+          </div>
         </div>
       </div>
     );

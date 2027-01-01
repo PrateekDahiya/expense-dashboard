@@ -8,7 +8,7 @@ Separate UX review documentation for the React app. The goal is to inspect every
 | --- | --- |
 | [review.md](review.md) | Scope, method, coverage matrix, automated diagnostics and page-by-page review notes |
 | [issues.md](issues.md) | Actionable UX issue list (`UX-01` … ) with severity, evidence, recommendation and status |
-| [ui-improvements.md](ui-improvements.md) | Curated UI/visual improvement proposals (`UI-01`…`UI-16`) for the user to choose before planning |
+| [ui-improvements.md](ui-improvements.md) | Curated UI/visual improvement proposals (`UI-01`…`UI-16`) — all implemented and verified |
 | [CONTEXT.md](CONTEXT.md) | Directory guide for agents/contributors |
 
 ## How to pick issues

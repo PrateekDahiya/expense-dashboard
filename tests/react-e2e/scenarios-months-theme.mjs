@@ -440,7 +440,12 @@ test('R18', 'Sidebar: no hamburger docked at 1440/1024; compact rail + persisten
   assert(!(await page.locator('.privacy-card').isVisible()), 'compact full privacy card hidden');
   assert(await page.locator('[data-testid="sidebar-user"] .sidebar-user-avatar').isVisible(), 'compact user avatar visible');
   assertIncludes(await page.locator('[data-testid="sidebar-user"]').getAttribute('title'), 'E2E User', 'compact user card tooltip title');
-  assert(await page.locator('[data-testid="logout-btn"]').isVisible(), 'compact sign out button visible');
+  await page.click('[data-testid="profile-menu-btn"]');
+  await page.waitForSelector('[data-testid="profile-menu"]');
+  assert(await page.locator('[data-testid="logout-btn"]').isVisible(), 'compact profile menu sign out button visible');
+  assertIncludes(await page.locator('[data-testid="profile-menu"]').innerText(), 'e2e-user@finlens.test', 'compact profile menu shows email');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="profile-menu"]'), null, { timeout: 3000 });
 
   await page.click('[data-testid="nav-categories"]');
   await page.waitForFunction(() => window.location.hash === '#/categories' && !!document.querySelector('.category-grid'), null, { timeout: 5000 });

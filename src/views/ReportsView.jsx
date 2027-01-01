@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Icon } from '../icons.jsx';
-import ChartCanvas, { baseTooltip, chartTokens, legend } from '../components/charts.jsx';
+import ChartCanvas, { baseTooltip, chartTokens, gradientFill, gridLines, legend, multiGradientFill } from '../components/charts.jsx';
 import DrillModal from '../components/DrillModal.jsx';
 import NarrationModal from '../components/NarrationModal.jsx';
 import { displayBucketName, formatINR, formatINRShort, monthLabel } from '../lib/format.js';
 import { navigateTo } from '../lib/hashRoute.js';
 
 function axisTick(th) {
-  return { color: th.muted, font: { size: 10.5, family: 'Poppins' }, callback: (v) => formatINRShort(v) };
+  return { color: th.muted, font: { size: 11.5, family: 'Poppins' }, callback: (v) => formatINRShort(v) };
 }
 
 function Delta({ change, goodWhenUp }) {
@@ -43,25 +43,25 @@ export default function ReportsView() {
       data: {
         labels: ms.map((m) => m.shortLabel),
         datasets: [
-          { label: 'Income', data: ms.map((m) => m.incomePaise), backgroundColor: th.positive, borderRadius: 5, maxBarThickness: 38 },
-          { label: 'Expenses', data: ms.map((m) => m.expensesPaise), backgroundColor: th.negative, borderRadius: 5, maxBarThickness: 38 },
-          { label: 'Refunds', data: ms.map((m) => m.refundsPaise), backgroundColor: th.lightBlue, borderRadius: 5, maxBarThickness: 38 }
+          { label: 'Income', data: ms.map((m) => m.incomePaise), backgroundColor: gradientFill(th.positive), borderRadius: 5, maxBarThickness: 38 },
+          { label: 'Expenses', data: ms.map((m) => m.expensesPaise), backgroundColor: gradientFill(th.negative), borderRadius: 5, maxBarThickness: 38 },
+          { label: 'Refunds', data: ms.map((m) => m.refundsPaise), backgroundColor: gradientFill(th.lightBlue), borderRadius: 5, maxBarThickness: 38 }
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
         plugins: { legend: legend(th, true, 'bottom'), tooltip: baseTooltip(th) },
-        scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 10.5, family: 'Poppins' } } }, y: { beginAtZero: true, grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
+        scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 11.5, family: 'Poppins' } } }, y: { beginAtZero: true, grid: gridLines(th), border: { display: false }, ticks: axisTick(th) } },
         onClick: (evt, els) => { if (els.length) openMonth(ms[els[0].index].monthKey); }
       }
     };
     c.net = {
       type: 'bar',
-      data: { labels: ms.map((m) => m.shortLabel), datasets: [{ label: 'Net cash flow', data: ms.map((m) => m.netCashFlowPaise), backgroundColor: ms.map((m) => (m.netCashFlowPaise >= 0 ? th.positive : th.negative)), borderRadius: 6, maxBarThickness: 56 }] },
+      data: { labels: ms.map((m) => m.shortLabel), datasets: [{ label: 'Net cash flow', data: ms.map((m) => m.netCashFlowPaise), backgroundColor: multiGradientFill(ms.map((m) => (m.netCashFlowPaise >= 0 ? th.positive : th.negative))), borderRadius: 6, maxBarThickness: 56 }] },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
         plugins: { legend: { display: false }, tooltip: baseTooltip(th, (ctx, v) => ' Net cash flow: ' + formatINR(v, { signed: true })) },
-        scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 10.5, family: 'Poppins' } } }, y: { grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
+        scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 11.5, family: 'Poppins' } } }, y: { grid: gridLines(th), border: { display: false }, ticks: axisTick(th) } },
         onClick: (evt, els) => { if (els.length) openMonth(ms[els[0].index].monthKey); }
       }
     };
@@ -70,14 +70,14 @@ export default function ReportsView() {
       data: {
         labels: ms.map((m) => m.shortLabel),
         datasets: [
-          { label: 'Rent', data: ms.map((m) => m.rentPaise), backgroundColor: th.primary, borderRadius: 5, maxBarThickness: 38 },
-          { label: 'Tiffin', data: ms.map((m) => m.tiffinPaise), backgroundColor: th.lightBlue, borderRadius: 5, maxBarThickness: 38 }
+          { label: 'Rent', data: ms.map((m) => m.rentPaise), backgroundColor: gradientFill(th.primary), borderRadius: 5, maxBarThickness: 38 },
+          { label: 'Tiffin', data: ms.map((m) => m.tiffinPaise), backgroundColor: gradientFill(th.lightBlue), borderRadius: 5, maxBarThickness: 38 }
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
         plugins: { legend: legend(th, true, 'bottom'), tooltip: baseTooltip(th) },
-        scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 10.5, family: 'Poppins' } } }, y: { beginAtZero: true, grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
+        scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 11.5, family: 'Poppins' } } }, y: { beginAtZero: true, grid: gridLines(th), border: { display: false }, ticks: axisTick(th) } },
         onClick: (evt, els) => { if (els.length) openMonth(ms[els[0].index].monthKey); }
       }
     };
@@ -90,15 +90,15 @@ export default function ReportsView() {
         type: 'bar',
         data: {
           labels: ms.map((m) => m.shortLabel),
-          datasets: cats.map((cat) => ({ label: cat.pending ? 'Pending' : cat.name, data: ms.map((m) => cat.totals[m.monthKey] || 0), backgroundColor: cat.color, borderRadius: 2, stack: 'expenses', maxBarThickness: 64 }))
+          datasets: cats.map((cat) => ({ label: cat.pending ? 'Pending' : cat.name, data: ms.map((m) => cat.totals[m.monthKey] || 0), backgroundColor: gradientFill(cat.color), borderRadius: 3, stack: 'expenses', maxBarThickness: 64 }))
         },
         options: {
           responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
           plugins: {
-            legend: { display: true, position: 'bottom', labels: { color: th.ink2, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 10, font: { size: 10, family: 'Poppins' }, filter: function (item) { if (!mobileLegend) return true; const cat = cats[item.datasetIndex]; return !!cat && (cat.pending || (legendRank[cat.id] || 0) < 7); } } },
+            legend: { display: true, position: 'bottom', labels: { color: th.ink2, usePointStyle: true, pointStyle: 'circle', boxWidth: 8, boxHeight: 8, padding: 10, font: { size: 11, family: 'Poppins' }, filter: function (item) { if (!mobileLegend) return true; const cat = cats[item.datasetIndex]; return !!cat && (cat.pending || (legendRank[cat.id] || 0) < 7); } } },
             tooltip: baseTooltip(th, (ctx, v) => ' ' + ctx.dataset.label + ': ' + formatINR(v))
           },
-          scales: { x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 10.5, family: 'Poppins' } } }, y: { stacked: true, beginAtZero: true, grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
+          scales: { x: { stacked: true, grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 11.5, family: 'Poppins' } } }, y: { stacked: true, beginAtZero: true, grid: gridLines(th), border: { display: false }, ticks: axisTick(th) } },
           onClick: (evt, els) => {
             if (!els.length) return;
             const pt = els[0];
@@ -117,7 +117,7 @@ export default function ReportsView() {
 
   if (!n) {
     return (
-      <div className="view-enter">
+      <div className="view-enter reports-view">
         <div className="page-head"><div><h2>Monthly Reports</h2><p>Income, spending and savings by month.</p></div></div>
         <div className="card empty-state" data-testid="reports-empty">
           <div className="empty-ico"><Icon name="reports" size={24} /></div>
@@ -140,17 +140,29 @@ export default function ReportsView() {
   const cats = trends.categories;
 
   return (
-    <div className="view-enter">
+    <div className={'view-enter reports-view' + (oneMonth ? ' one-month' : '')}>
       <div className="page-head">
         <div><h2>Monthly Reports</h2><p>Income, spending and savings by month.</p></div>
         <div className="page-actions"><button type="button" className="btn secondary sm" data-testid="reports-upload" onClick={() => navigateTo('upload')}><Icon name="upload" size={15} /> Add month</button></div>
       </div>
 
       <div className="kpi-grid" data-testid="reports-kpis">
-        <div className="kpi-card"><div className="kpi-label">Months tracked</div><div className="kpi-value">{n}</div><div className="kpi-note">{ms[0].shortLabel} – {ms[n - 1].shortLabel}</div></div>
-        <div className="kpi-card"><div className="kpi-label">Average monthly expenses</div><div className="kpi-value">{formatINR(avgExp)}</div><div className="kpi-note">Per month</div></div>
-        <div className="kpi-card"><div className="kpi-label">Average net cash flow</div><div className={'kpi-value ' + (avgNet >= 0 ? 'pos' : 'neg')}>{formatINR(avgNet, { signed: true })}</div><div className="kpi-note">Credits − debits</div></div>
-        <div className="kpi-card"><div className="kpi-label">Rent + Tiffin paid</div><div className="kpi-value">{formatINR(totalRent + totalTiffin)}</div><div className="kpi-note">Rent {formatINR(totalRent)} · Tiffin {formatINR(totalTiffin)}</div></div>
+        <div className="kpi-card accent-primary">
+          <div className="kpi-top"><div className="kpi-label">Months tracked</div><span className="kpi-icon"><Icon name="calendar" size={15} /></span></div>
+          <div className="kpi-value">{n}</div><div className="kpi-note">{ms[0].shortLabel} – {ms[n - 1].shortLabel}</div>
+        </div>
+        <div className="kpi-card accent-negative">
+          <div className="kpi-top"><div className="kpi-label">Average monthly expenses</div><span className="kpi-icon"><Icon name="receipt" size={15} /></span></div>
+          <div className="kpi-value">{formatINR(avgExp)}</div><div className="kpi-note">Per month</div>
+        </div>
+        <div className={'kpi-card ' + (avgNet >= 0 ? 'accent-positive' : 'accent-negative')}>
+          <div className="kpi-top"><div className="kpi-label">Average net cash flow</div><span className="kpi-icon"><Icon name={avgNet >= 0 ? 'trendUp' : 'trendDown'} size={15} /></span></div>
+          <div className={'kpi-value ' + (avgNet >= 0 ? 'pos' : 'neg')}>{formatINR(avgNet, { signed: true })}</div><div className="kpi-note">Credits − debits</div>
+        </div>
+        <div className="kpi-card accent-warning">
+          <div className="kpi-top"><div className="kpi-label">Rent + Tiffin paid</div><span className="kpi-icon"><Icon name="home" size={15} /></span></div>
+          <div className="kpi-value">{formatINR(totalRent + totalTiffin)}</div><div className="kpi-note">Rent {formatINR(totalRent)} · Tiffin {formatINR(totalTiffin)}</div>
+        </div>
       </div>
 
       <div className="report-chart-grid">

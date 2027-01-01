@@ -39,17 +39,27 @@ async function loginViaUi(page, { email, password }) {
   await page.click('[data-testid="auth-submit"]');
 }
 
+async function openProfileMenu(page) {
+  const visible = await page.locator('[data-testid="logout-btn"]').isVisible().catch(() => false);
+  if (visible) return;
+  await page.click('[data-testid="profile-menu-btn"]');
+  await page.waitForSelector('[data-testid="profile-menu"]', { timeout: 4000 });
+}
+
 async function logoutUser(page) {
+  await openProfileMenu(page);
   await page.click('[data-testid="logout-btn"]');
   await waitAuthReady(page);
 }
 
 async function findUserRow(page, email) {
+  const root = '[data-testid="admin-users-table"]';
+  const rowSel = root + ' [data-testid^="admin-user-row-"]';
   await page.waitForFunction((e) => {
-    return Array.from(document.querySelectorAll('[data-testid="admin-users-table"] tbody tr'))
-      .some((r) => (r.textContent || '').includes(e));
+    return Array.from(document.querySelectorAll('[data-testid="admin-users-table"] [data-testid^="admin-user-row-"]'))
+      .some((r) => r.getAttribute('data-email') === e || (r.textContent || '').includes(e));
   }, email, { timeout: 10000 });
-  const row = page.locator('[data-testid="admin-users-table"] tbody tr').filter({ hasText: email });
+  const row = page.locator(rowSel).filter({ hasText: email }).first();
   const testId = await row.getAttribute('data-testid');
   return { row, id: String(testId || '').replace('admin-user-row-', '') };
 }
@@ -99,6 +109,10 @@ test('R25', 'First-run admin setup, admin-only shell without financial UI, /api/
   assertEq(await page.locator('[data-testid="month-filter-btn"]').count(), 0, 'admin has no month filter');
   assertEq(await page.locator('.stat-grid').count(), 0, 'admin has no stat cards');
   assertEq(await page.locator('[data-testid="view-root"]').count(), 0, 'admin does not render user shell');
+  const summaryText = await page.locator('[data-testid="admin-summary"]').innerText();
+  assertIncludes(summaryText, 'Total users', 'admin summary total users chip');
+  assertIncludes(summaryText, 'Admins', 'admin summary admins chip');
+  assertIncludes(summaryText, 'Disabled', 'admin summary disabled chip');
   const adminInfo = await page.evaluate(() => ({
     user: window.FinLens.react.getUser(),
     state: window.FinLens.react.getState(),
@@ -160,9 +174,22 @@ test('R26', 'Register user A, add sample data, user B gets an empty isolated wor
   assert(await page.locator('[data-testid="onboarding"]').isVisible(), 'user A onboarding visible');
   const cardText = await page.locator('[data-testid="sidebar-user"]').innerText();
   assertIncludes(cardText, 'User A', 'sidebar user card name');
-  assertIncludes(cardText, 'a@finlens.test', 'sidebar user card email');
   assertIncludes(cardText, 'User', 'sidebar user card role');
-  assert(await page.locator('[data-testid="logout-btn"]').isVisible(), 'sidebar sign out button visible');
+  assertEq(await page.locator('[data-testid="logout-btn"]').count(), 0, 'sign out hidden until profile menu opens');
+  await page.click('[data-testid="profile-menu-btn"]');
+  await page.waitForSelector('[data-testid="profile-menu"]');
+  assertEq(await page.locator('[data-testid="profile-menu-btn"]').getAttribute('aria-expanded'), 'true', 'profile menu expanded');
+  const menuText = await page.locator('[data-testid="profile-menu"]').innerText();
+  assertIncludes(menuText, 'a@finlens.test', 'profile menu email');
+  assertIncludes(menuText, 'User', 'profile menu role');
+  assert(await page.locator('[data-testid="logout-btn"]').isVisible(), 'sidebar sign out button visible in profile menu');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('[data-testid="profile-menu"]'), null, { timeout: 3000 });
+  assertEq(await page.locator('[data-testid="profile-menu-btn"]').getAttribute('aria-expanded'), 'false', 'profile menu collapsed after Escape');
+  await page.click('[data-testid="profile-menu-btn"]');
+  await page.waitForSelector('[data-testid="profile-menu"]');
+  await page.locator('[data-testid="dash-month-title"], [data-testid="onboarding"]').first().click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid="profile-menu"]'), null, { timeout: 3000 });
 
   await page.click('[data-testid="onboard-sample"]');
   await waitDashboardReady(page);
@@ -209,7 +236,13 @@ test('R27', 'Admin creates user, resets password, disables/enables, deletes user
   await page.waitForSelector('[data-testid="admin-user-form"]');
   await page.fill('[data-testid="admin-name"]', 'Managed User');
   await page.fill('[data-testid="admin-email"]', 'managed@finlens.test');
+  assertEq(await page.locator('[data-testid="admin-password"]').getAttribute('type'), 'password', 'admin password hidden by default');
+  await page.click('[data-testid="admin-toggle-password"]');
+  assertEq(await page.locator('[data-testid="admin-password"]').getAttribute('type'), 'text', 'admin password show toggle reveals value');
+  await page.click('[data-testid="admin-toggle-password"]');
+  assertEq(await page.locator('[data-testid="admin-password"]').getAttribute('type'), 'password', 'admin password toggle hides again');
   await page.fill('[data-testid="admin-password"]', 'managed-pass-1');
+  assert(await page.locator('[data-testid="admin-password-strength"]').isVisible(), 'admin password strength hint visible');
   await page.selectOption('[data-testid="admin-role"]', 'user');
   await page.click('[data-testid="admin-save"]');
   await waitModalClosed(page);
@@ -314,6 +347,12 @@ test('R28', 'Mobile 390x844: auth screens usable without overflow; admin shell c
   await page.waitForSelector('[data-testid="auth-mode-setup"]');
   await page.waitForTimeout(150);
   await noHorizontalOverflow(page, 'auth setup mobile');
+  assertEq(await page.locator('[data-testid="auth-password"]').getAttribute('type'), 'password', 'mobile auth password hidden by default');
+  await page.click('[data-testid="auth-toggle-password"]');
+  assertEq(await page.locator('[data-testid="auth-password"]').getAttribute('type'), 'text', 'mobile auth password toggle shows value');
+  await page.click('[data-testid="auth-toggle-password"]');
+  assertEq(await page.locator('[data-testid="auth-password"]').getAttribute('type'), 'password', 'mobile auth password toggle hides again');
+  assert(await page.locator('[data-testid="auth-password-strength"]').isVisible(), 'mobile auth strength hint visible');
   await t.screenshot('r28-auth-setup-mobile.png');
 
   await page.click('[data-testid="auth-switch-login"]');
@@ -331,11 +370,18 @@ test('R28', 'Mobile 390x844: auth screens usable without overflow; admin shell c
   await findUserRow(page, 'mobile-admin@finlens.test');
   await page.waitForTimeout(150);
   await noHorizontalOverflow(page, 'admin mobile');
-  const tableScroll = await page.evaluate(() => {
-    const wrap = document.querySelector('.admin-table-wrap');
-    return wrap ? { client: wrap.clientWidth, scroll: wrap.scrollWidth } : null;
+  const mobileAdminLayout = await page.evaluate(() => {
+    const table = document.querySelector('[data-testid="admin-users-table"] table');
+    const cards = Array.from(document.querySelectorAll('.admin-user-card')).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, width: r.width, text: el.textContent || '' };
+    });
+    return { table: !!table, cards, iw: window.innerWidth };
   });
-  assert(tableScroll && tableScroll.scroll > tableScroll.client, 'admin table scrolls inside its wrapper on mobile');
+  assert(!mobileAdminLayout.table, 'mobile admin hides the desktop table');
+  assert(mobileAdminLayout.cards.length > 0, 'mobile admin renders stacked user cards');
+  assert(mobileAdminLayout.cards.every((c) => c.left >= -1 && c.right <= mobileAdminLayout.iw + 1 && c.width > 200), 'mobile admin cards fit viewport');
+  assert(mobileAdminLayout.cards.some((c) => c.text.includes('mobile-admin@finlens.test')), 'mobile admin card shows full email');
   await t.screenshot('r28-admin-mobile.png');
 
   await page.click('[data-testid="admin-logout"]');

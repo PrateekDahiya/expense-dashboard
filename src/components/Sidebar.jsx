@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_ICONS, Icon } from '../icons.jsx';
 
 const NAV = [
@@ -24,7 +24,32 @@ function initialsOf(name, email) {
 export default function Sidebar({ view, onNavigate, compact, onToggleCompact, drawerOpen, onCloseDrawer, pendingTotal, busy, user, onLogout, logoutBusy }) {
   const displayName = (user && (user.name || user.email)) || 'User';
   const email = (user && user.email) || '';
+  const roleLabel = user && user.role === 'admin' ? 'Admin' : 'User';
   const initials = initialsOf(user && user.name, email);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const userRef = useRef(null);
+  const triggerRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onDocClick = (e) => {
+      if (userRef.current && !userRef.current.contains(e.target)) setMenuOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMenuOpen(false);
+        if (triggerRef.current) triggerRef.current.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
   return (
     <>
       <div className={'sidebar-backdrop' + (drawerOpen ? ' show' : '')} onClick={onCloseDrawer} />
@@ -76,24 +101,49 @@ export default function Sidebar({ view, onNavigate, compact, onToggleCompact, dr
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-user" data-testid="sidebar-user" title={displayName + (email ? ' · ' + email : '')}>
-            <span className="user-avatar sidebar-user-avatar" aria-hidden="true">{initials}</span>
-            <div className="user-card-body">
-              <strong className="user-card-name">{displayName}</strong>
-              {email ? <span className="user-card-email">{email}</span> : null}
-              <span className="user-role">User</span>
-            </div>
+          <div className="sidebar-user" data-testid="sidebar-user" title={displayName + (email ? ' · ' + email : '')} ref={userRef}>
             <button
               type="button"
-              className="btn secondary sm user-logout"
-              data-testid="logout-btn"
-              title="Sign out"
-              aria-label="Sign out"
-              disabled={logoutBusy}
-              onClick={onLogout}
+              ref={triggerRef}
+              className="sidebar-profile"
+              data-testid="profile-menu-btn"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-controls="sidebar-profile-menu"
+              aria-label={'Account menu for ' + displayName}
+              onClick={() => setMenuOpen((v) => !v)}
             >
-              <Icon name="logout" size={15} /><span className="user-logout-label">Sign out</span>
+              <span className="user-avatar sidebar-user-avatar" aria-hidden="true">{initials}</span>
+              <span className="user-card-body profile-body">
+                <strong className="user-card-name">{displayName}</strong>
+                <span className="user-role">{roleLabel}</span>
+              </span>
+              <span className="profile-chevron" aria-hidden="true"><Icon name={menuOpen ? 'chevronUp' : 'chevronDown'} size={15} /></span>
             </button>
+            {menuOpen ? (
+              <div className="profile-menu" id="sidebar-profile-menu" role="menu" aria-label="Account menu" data-testid="profile-menu">
+                <div className="profile-menu-head">
+                  <span className="user-avatar profile-menu-avatar" aria-hidden="true">{initials}</span>
+                  <div className="profile-menu-id">
+                    <strong>{displayName}</strong>
+                    {email ? <span title={email}>{email}</span> : null}
+                  </div>
+                </div>
+                <div className="profile-menu-meta"><span className="user-role">{roleLabel}</span></div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="profile-menu-item danger"
+                  data-testid="logout-btn"
+                  title="Sign out"
+                  aria-label="Sign out"
+                  disabled={logoutBusy}
+                  onClick={() => { setMenuOpen(false); onLogout(); }}
+                >
+                  <Icon name="logout" size={15} /><span>Sign out</span>
+                </button>
+              </div>
+            ) : null}
           </div>
           <div className="sidebar-foot">
             <div className="privacy-card">

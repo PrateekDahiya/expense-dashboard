@@ -20,6 +20,31 @@ function validate(mode, form) {
   return '';
 }
 
+function passwordScore(password) {
+  if (!password) return 0;
+  let score = 0;
+  if (password.length >= 8) score += 1;
+  if (password.length >= 12) score += 1;
+  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1;
+  if (/[0-9]/.test(password) || /[^A-Za-z0-9]/.test(password)) score += 1;
+  return Math.min(4, score);
+}
+
+const STRENGTH_LABELS = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'];
+
+function PasswordStrength({ password, testId }) {
+  const score = passwordScore(password);
+  const label = password ? STRENGTH_LABELS[score] : 'Use at least 8 characters';
+  return (
+    <div className={'password-strength' + (password ? ' score-' + score : '')} data-testid={testId} data-score={score} aria-live="polite">
+      <div className="password-bars" aria-hidden="true">
+        {[1, 2, 3, 4].map((n) => <span key={n} className={'password-bar' + (score >= n ? ' on' : '')} />)}
+      </div>
+      <span className="password-strength-label">{label}</span>
+    </div>
+  );
+}
+
 export default function AuthView() {
   const { authStatus, authBusy, setupAdmin, register, login } = useApp();
   const hasAdmin = !!(authStatus && authStatus.hasAdmin);
@@ -27,6 +52,10 @@ export default function AuthView() {
   const [mode, setMode] = useState(() => (hasAdmin ? 'login' : 'setup'));
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (hasAdmin && mode === 'setup') setMode('login');
@@ -48,6 +77,10 @@ export default function AuthView() {
     if (next === mode) return;
     setMode(next);
     setError('');
+    setShowPassword(false);
+    setShowConfirm(false);
+    setTouched({});
+    setSubmitted(false);
     setForm((prev) => ({ ...prev, password: '', confirm: '' }));
   }
 
@@ -55,9 +88,30 @@ export default function AuthView() {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
+  function showFieldError(field) {
+    return !!(submitted || touched[field]);
+  }
+
+  const fieldErrors = useMemo(() => {
+    const out = {};
+    const email = form.email.trim();
+    if (!email) out.email = 'Enter your email address.';
+    else if (!EMAIL_RE.test(email)) out.email = 'Enter a valid email address.';
+    if (mode === 'login') {
+      if (!form.password) out.password = 'Enter your password.';
+    } else {
+      if (form.password.length > 0 && form.password.length < 8) out.password = 'Password must be at least 8 characters.';
+      else if (form.password.length > 128) out.password = 'Password must be at most 128 characters.';
+      if (form.confirm.length > 0 && form.password !== form.confirm) out.confirm = 'Passwords do not match.';
+    }
+    if (mode !== 'login' && form.name.trim().length > 120) out.name = 'Name must be at most 120 characters.';
+    return out;
+  }, [form, mode]);
+
   async function onSubmit(e) {
     e.preventDefault();
     if (authBusy) return;
+    setSubmitted(true);
     const message = validate(mode, form);
     if (message) {
       setError(message);
@@ -73,6 +127,10 @@ export default function AuthView() {
   }
 
   const submitLabel = mode === 'setup' ? 'Create administrator' : mode === 'register' ? 'Create account' : 'Sign in';
+  const emailError = showFieldError('email') ? fieldErrors.email : '';
+  const passwordError = showFieldError('password') ? fieldErrors.password : '';
+  const confirmError = showFieldError('confirm') ? fieldErrors.confirm : '';
+  const nameError = showFieldError('name') ? fieldErrors.name : '';
 
   return (
     <div className="auth-screen" data-testid="auth-screen">
@@ -132,14 +190,16 @@ export default function AuthView() {
                   value={form.name}
                   disabled={authBusy}
                   onChange={(e) => update('name', e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                 />
+                {nameError ? <span className="field-error" data-testid="auth-name-error">{nameError}</span> : null}
               </div>
             ) : null}
             <div className="field">
               <label htmlFor="auth-email">Email</label>
               <input
                 id="auth-email"
-                className="input auth-input"
+                className={'input auth-input' + (emailError ? ' invalid' : '')}
                 data-testid="auth-email"
                 name="email"
                 type="email"
@@ -151,39 +211,77 @@ export default function AuthView() {
                 value={form.email}
                 disabled={authBusy}
                 onChange={(e) => update('email', e.target.value)}
+                onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
+                aria-invalid={emailError ? 'true' : undefined}
               />
+              {emailError ? <span className="field-error" data-testid="auth-email-error">{emailError}</span> : null}
             </div>
             <div className="field">
               <label htmlFor="auth-password">Password</label>
-              <input
-                id="auth-password"
-                className="input auth-input"
-                data-testid="auth-password"
-                name="password"
-                type="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                placeholder={mode === 'login' ? 'Your password' : 'At least 8 characters'}
-                value={form.password}
-                disabled={authBusy}
-                onChange={(e) => update('password', e.target.value)}
-              />
-              {mode !== 'login' ? <span className="hint">Use 8–128 characters.</span> : null}
+              <div className="password-wrap">
+                <input
+                  id="auth-password"
+                  className={'input auth-input' + (passwordError ? ' invalid' : '')}
+                  data-testid="auth-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  placeholder={mode === 'login' ? 'Your password' : 'At least 8 characters'}
+                  value={form.password}
+                  disabled={authBusy}
+                  onChange={(e) => update('password', e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
+                  aria-invalid={passwordError ? 'true' : undefined}
+                />
+                <button
+                  type="button"
+                  className="password-toggle"
+                  data-testid="auth-toggle-password"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  <Icon name={showPassword ? 'eyeOff' : 'eye'} size={16} />
+                </button>
+              </div>
+              {mode !== 'login' ? (
+                <div className="password-hint-block">
+                  <PasswordStrength password={form.password} testId="auth-password-strength" />
+                  <span className="hint">Use 8–128 characters. Mix letters, numbers or symbols for a stronger password.</span>
+                </div>
+              ) : null}
+              {passwordError ? <span className="field-error" data-testid="auth-password-error">{passwordError}</span> : null}
             </div>
             {mode !== 'login' ? (
               <div className="field">
                 <label htmlFor="auth-confirm">Confirm password</label>
-                <input
-                  id="auth-confirm"
-                  className="input auth-input"
-                  data-testid="auth-confirm"
-                  name="confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Re-enter your password"
-                  value={form.confirm}
-                  disabled={authBusy}
-                  onChange={(e) => update('confirm', e.target.value)}
-                />
+                <div className="password-wrap">
+                  <input
+                    id="auth-confirm"
+                    className={'input auth-input' + (confirmError ? ' invalid' : '')}
+                    data-testid="auth-confirm"
+                    name="confirm"
+                    type={showConfirm ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Re-enter your password"
+                    value={form.confirm}
+                    disabled={authBusy}
+                    onChange={(e) => update('confirm', e.target.value)}
+                    onBlur={() => setTouched((prev) => ({ ...prev, confirm: true }))}
+                    aria-invalid={confirmError ? 'true' : undefined}
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle"
+                    data-testid="auth-toggle-confirm-password"
+                    aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                    aria-pressed={showConfirm}
+                    onClick={() => setShowConfirm((v) => !v)}
+                  >
+                    <Icon name={showConfirm ? 'eyeOff' : 'eye'} size={16} />
+                  </button>
+                </div>
+                {confirmError ? <span className="field-error" data-testid="auth-confirm-error">{confirmError}</span> : null}
               </div>
             ) : null}
 

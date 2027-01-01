@@ -22,6 +22,7 @@ Every defect found during the React migration and 7-item upgrade is logged here 
 | I-16 | Medium | PDF export | Multi-month selection only allowed downloading one month at a time | Closed | User backlog item U-07 | Added multi-month combined PDF download (now integrated builder per D26/I-18), combined filename support in `reportFilename`, direct combined download when all ready, mixed-pending chooser retains per-month buttons + “Download ready months (N)”; UTIL-02/R15/R24 verify |
 | I-17 | High | Accounts & auth | App had no users/login; everyone shared one workspace and no admin role | Closed | Backlog U-09 | Added users/sessions/user_settings + scoped state tables, scrypt passwords, HttpOnly session cookies, setup-admin/login/register/logout/me, admin user management with `/api/state` 403, AuthView/AdminView/sidebar user card, legacy claim only for `dahiyaprateek27@gmail.com`; DB-27…DB-35 + R25–R28 pass |
 | I-18 | Medium | PDF export | Multi-month PDF concatenated separate monthly reports instead of one combined report | Closed | Backlog U-10 | Added core `buildCombinedPdfReport` integrated report (combined overview, month summary, category matrix, rent/tiffin/income/reconciliation, combined transaction history); removed pdf-lib merge; CPDF-01…03 + R15 pass |
+| I-19 | Medium | UI polish | Selected UI improvement proposals UI-01…UI-16 (profile menu, mobile admin cards, dashboard balance/jump chips, chart gradients, top-8 category chart, compact toolbar/density, reports/settings/categories/auth polish, global transition/typography) | Closed | User selected all UI improvements | Implemented across `src/**` + E2E updates; full `npm run test:all` core 125 + DB 35 + E2E 28 (188) pass; screenshots reviewed |
 
 ## Details
 
@@ -46,4 +47,4 @@ Every defect found during the React migration and 7-item upgrade is logged here 
 The first I-10 fix was prepared while the user paused the work and was reverted at their request; only that tooltip code/test existed at the time (no fixes for I-11/I-12 existed yet). After the user asked to continue with the issues, the tooltip fix was re-applied and I-11/I-12 were implemented and verified.
 
 ## Final status
-React migration / 7 requested changes: complete. All issues I-01…I-18 are **Closed** with retest evidence. Final suites: core 125/125, DB 35/35, React E2E 28/28 (188 passed, 0 failed).
+React migration / 7 requested changes: complete. All issues I-01…I-19 are **Closed** with retest evidence. Final suites: core 125/125, DB 35/35, React E2E 28/28 (188 passed, 0 failed).

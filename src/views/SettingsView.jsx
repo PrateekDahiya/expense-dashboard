@@ -43,6 +43,13 @@ export default function SettingsView() {
     if (res.ok && toastText) showToast(toastText, 'success', 2000);
   }
 
+  function scrollToSection(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
   function exportBackup() {
     downloadBackup(state);
     showToast('Backup downloaded · keep it private', 'success', 3600, 'main');
@@ -107,10 +114,17 @@ export default function SettingsView() {
   }
 
   return (
-    <div className="view-enter">
+    <div className="view-enter settings-view">
+      <div className="settings-shell">
       <div className="page-head"><div><h2>Settings</h2><p>Appearance, data and storage.</p></div></div>
+      <nav className="settings-nav" aria-label="Settings sections" data-testid="settings-nav">
+        <button type="button" data-testid="settings-nav-appearance" onClick={() => scrollToSection('settings-appearance')}><Icon name="sun" size={14} /> Appearance</button>
+        <button type="button" data-testid="settings-nav-storage" onClick={() => scrollToSection('settings-storage')}><Icon name="wallet" size={14} /> Storage &amp; backup</button>
+        <button type="button" data-testid="settings-nav-totals" onClick={() => scrollToSection('settings-totals')}><Icon name="info" size={14} /> How totals work</button>
+        <button type="button" data-testid="settings-nav-statements" onClick={() => scrollToSection('settings-statements-section')}><Icon name="file" size={14} /> Statements</button>
+      </nav>
       <div className="settings-grid">
-        <div className="card settings-card">
+        <div className="card settings-card" id="settings-appearance" data-testid="settings-section-appearance">
           <div className="card-head"><div><h3>Appearance</h3><p>Theme, date handling and sidebar layout.</p></div></div>
           <div className="card-body settings-body">
             <div>
@@ -151,7 +165,7 @@ export default function SettingsView() {
           </div>
         </div>
 
-        <div className="card settings-card">
+        <div className="card settings-card" id="settings-storage" data-testid="settings-section-storage">
           <div className="card-head"><div><h3>Storage &amp; backup</h3><p>Saved in local MySQL. Nothing leaves this computer.</p></div>{storageInfo ? <span className="badge good" data-testid="settings-db-status">MySQL connected</span> : null}</div>
           <div className="card-body settings-body">
             <div className="storage-grid" data-testid="settings-storage-info">
@@ -183,7 +197,7 @@ export default function SettingsView() {
           </div>
         </div>
 
-        <div className="card settings-card full">
+        <div className="card settings-card full" id="settings-totals" data-testid="settings-section-totals">
           <div className="card-head"><div><h3>How totals work</h3><p>What counts as income, spending and transfers. Multi-month views add these values across the selected months.</p></div></div>
           <div className="card-body">
             <div className="builtin-grid">
@@ -195,7 +209,7 @@ export default function SettingsView() {
           </div>
         </div>
 
-        <div className="card settings-card full">
+        <div className="card settings-card full" id="settings-statements-section" data-testid="settings-section-statements">
           <div className="card-head"><div><h3>Statements</h3><p>Deleting a statement also deletes its transactions. Categories and rules stay.</p></div></div>
           <div className="table-scroll-hint"><Icon name="transactions" size={13} /> Scroll sideways to see all columns</div>
           <div className="table-scroll" tabIndex={0} aria-label="Statements table, scroll horizontally" style={{ marginTop: 6, borderTop: '1px solid var(--border)' }}>
@@ -223,6 +237,7 @@ export default function SettingsView() {
             )}
           </div>
         </div>
+      </div>
       </div>
 
       {clearOpen ? (

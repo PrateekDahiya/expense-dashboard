@@ -52,7 +52,7 @@ npm run test:all    # fresh build + all suites: 170 tests
 ## Evidence
 - **Test results:** `docs/run-react-upgrade/test-results.md`; summaries in `test-results/{unit,db,react-e2e}-summary.json`; screenshots in `test-results/react-e2e/`.
 - **Important decisions:** `docs/run-react-upgrade/decisions.md` (D1–D26), including React+Vite+AG Grid choice, multi-month aggregation/PDF semantics (D26 integrated combined report), additive schema, simplified-name presentation-only rule, palette/sidebar/compact behavior, test hooks, server-required limitation, multi-user auth/admin isolation (D25), and the user-directed hold/resume for follow-up issues.
-- **Issues found/fixed:** `docs/run-react-upgrade/issue-log.md` — 18 entries, all closed with retests:
+- **Issues found/fixed:** `docs/run-react-upgrade/issue-log.md` — 19 entries, all closed with retests:
   - AG Grid v34 click events (`colId` removed) broke Categorize/Edit/Original until fixed via `column.getColId()`.
   - Desktop hamburger specificity bug; AG Grid clipped description text; password input autofocus.
   - Blank grid on combined zero-row filters → explicit empty overlay.
@@ -64,6 +64,7 @@ npm run test:all    # fresh build + all suites: 170 tests
   - Backlog: U-08 modern finance-platform visual refresh (D24) — neutral canvas/radial accents, floating topbar, gradient hero, refined cards/typography/theme tokens; verified with re-captured UX screenshots + full suite.
   - Accounts/auth (D25/I-17): users/sessions/user_settings + scoped state, scrypt + HttpOnly sessions, setup-admin/login/register/logout, admin-only user management with `/api/state` 403, AuthView/AdminView/sidebar sign-out, legacy data reserved for `dahiyaprateek27@gmail.com`; DB 35, E2E R25–R28.
   - Combined PDF (D26/I-18): `buildCombinedPdfReport` integrated report replaces pdf-lib merge; CPDF tests + R15.
+  - UI improvements (I-19): all UI-01…UI-16 implemented (profile popover, responsive admin cards, dashboard/toolbar/report/settings/categories/auth polish, chart gradients/density/transitions); full suite 188 pass.
 - **Visual QA:** reviewed light/dark, compact, multi-month popover, AG Grid, upload/error/password/duplicates, mobile dashboard/drawer/modal; automated R21 asserts no horizontal overflow across all views; harness fails on unexpected console/page errors.
 - **Runtime check:** `/api/health` OK (MySQL 8.0.46, schema v1); served HTML references the current `dist` bundle generated after the follow-up fixes.
 

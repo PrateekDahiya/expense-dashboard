@@ -1,10 +1,9 @@
 # FinLens UI Improvement Proposals
 
 Session date: 2026-01-01
+Status: **All UI-01…UI-16 implemented and verified** (see implementation summary at bottom)
 Scope: visual/UX improvements only (no new finance features). Reviewed fresh screenshots of Auth setup/login, Admin shell + modal, Desktop light/dark Dashboard/Transactions/Upload/Categories/Reports/Settings, plus current mobile auth/admin/dashboard captures.
 Evidence screenshots: local git-ignored `test-results/ui-review/` and `test-results/react-e2e/` (not committed).
-
-> These are **proposals to choose from**. Nothing here is implemented or planned yet. Pick the IDs you want; we will then write a plan for the chosen ones.
 
 ## Priority picks (recommended first)
 - **UI-01** Profile/user menu in sidebar instead of tall user card
@@ -44,3 +43,23 @@ Evidence screenshots: local git-ignored `test-results/ui-review/` and `test-resu
 - **Whole-app cohesion (M):** UI-01, UI-13, UI-14, UI-16.
 
 Reply with the IDs you want (or a bundle); I’ll then write the implementation plan before changing code.
+
+## Implementation summary (all selected — user said "do all")
+
+- **UI-01:** Sidebar profile row opens popover menu (email, role, Sign out); compact rail avatar opens same menu; `.privacy-compact` retained.
+- **UI-02/03:** Admin mobile uses stacked user cards; desktop table has summary chips, constrained width, truncated email tooltip and compact no-wrap action grouping.
+- **UI-04:** Toasts moved to top-center below floating topbar (compact, mobile responsive).
+- **UI-05:** Dashboard section-jump chips + tighter rhythm; Recent Transactions balanced under Income & Refunds column; history remains default visible.
+- **UI-06:** Gradient chart fills, lighter dashed grids, larger ticks, softer dark chart tokens, compact single-month chart heights.
+- **UI-07:** Stat cards grouped into Balances / Cash flow / Income & spending while keeping 8 `.stat-card` values/testids.
+- **UI-08:** Category-wise chart defaults top 8 + Other with Show all toggle; Other drill + multi-category Transactions filter.
+- **UI-09:** Compact desktop Transactions filter toolbar with meta/chips/filtered totals inline; all controls visible; mobile More filters kept.
+- **UI-10:** Comfortable/Compact AG Grid density toggle (session module `src/lib/gridDensity.js`, 64/54px rows).
+- **UI-11:** Showing count/chips/filtered debit-credit-net totals integrated in panel footer; `tx-meta-*` preserved.
+- **UI-12:** Reports compact single-month layout, KPI icons/accents, table zebra/hover polish.
+- **UI-13:** Categories grouped into collapsible Custom/Expenses/Income/Excluded sections, varied icons/accents, search kept.
+- **UI-14:** Settings centered max-width with in-page section jump chips.
+- **UI-15:** Auth/admin password show/hide toggles, strength meters, inline validation, tighter mobile auth spacing, sticky admin modal footer.
+- **UI-16:** Larger helper text, page fade (reduced-motion respected), loading skeleton, unified focus/empty states.
+
+Verification: `npm run test:all` → core 125, DB 35, React E2E 28 (188 passed, 0 failed); visual screenshots reviewed desktop light/dark + mobile auth/admin.

@@ -330,9 +330,13 @@ export function ConnectionScreen({ connecting, error, onRetry }) {
         {connecting ? (
           <>
             <span className="spinner" aria-hidden="true" />
-            <div>
+            <div className="connection-loading">
               <h2>Connecting…</h2>
               <p className="muted">Loading your data from local MySQL.</p>
+              <div className="skeleton-lines" aria-hidden="true">
+                <span className="skeleton skeleton-line" />
+                <span className="skeleton skeleton-line short" />
+              </div>
             </div>
           </>
         ) : (

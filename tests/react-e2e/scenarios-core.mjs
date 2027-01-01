@@ -109,6 +109,30 @@ test('R02', 'December 2025 reconciliation, stat values, pending panel and sample
   const categoryTip = await chartTooltipLines(page, 'chart-category', 0);
   assert(categoryTip && categoryTip.some((l) => l.includes('Rent') && l.includes('₹18,000.00') && l.includes('(1 txn)')), `category-wise expense tooltip uses amount, not bar index (got ${JSON.stringify(categoryTip)})`);
 
+  const catChartInfo = await page.evaluate(() => {
+    const chart = Chart.getChart(document.querySelector('[data-testid="chart-category"]'));
+    const s = window.FinLens.react.getState();
+    const summary = window.FinLens.calculations.summarizeSelection(s, s.settings.selectedMonths);
+    return { labels: (chart.data.labels || []).slice(), fullCount: (summary.expenseDistribution || []).length };
+  });
+  assert(catChartInfo.fullCount > 8, `sample has more than 8 expense categories (got ${catChartInfo.fullCount})`);
+  assertEq(catChartInfo.labels.length, 9, 'category chart defaults to top 8 + Other');
+  assertEq(catChartInfo.labels[0], 'Rent', 'category chart default first label Rent');
+  assertEq(catChartInfo.labels[8], 'Other', 'category chart default last label Other');
+  await page.click('[data-testid="category-show-all"]');
+  await page.waitForFunction((n) => {
+    const c = Chart.getChart(document.querySelector('[data-testid="chart-category"]'));
+    return !!(c && c.data.labels && c.data.labels.length === n);
+  }, catChartInfo.fullCount, { timeout: 4000 });
+  const allLabels = await page.evaluate(() => Chart.getChart(document.querySelector('[data-testid="chart-category"]')).data.labels.slice());
+  assert(!allLabels.includes('Other'), 'show all restores full category list without Other');
+  assertEq(await page.locator('[data-testid="category-show-all"]').getAttribute('aria-pressed'), 'true', 'show all toggle pressed');
+  await page.click('[data-testid="category-show-all"]');
+  await page.waitForFunction(() => {
+    const c = Chart.getChart(document.querySelector('[data-testid="chart-category"]'));
+    return !!(c && c.data.labels && c.data.labels.length === 9 && c.data.labels[8] === 'Other');
+  }, null, { timeout: 4000 });
+
   const breakdownBars = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid="other-expenses-card"] .breakdown-row')).map((row) => {
     const bar = row.querySelector('.breakdown-bar').getBoundingClientRect();
     const fill = row.querySelector('.breakdown-bar-fill').getBoundingClientRect();
@@ -119,12 +143,16 @@ test('R02', 'December 2025 reconciliation, stat values, pending panel and sample
   assert(breakdownBars.every((b) => b.barW > 0 && b.fillW > 0), `every Other Expenses progress line is filled (${JSON.stringify(breakdownBars.slice(0, 4))})`);
   assert(breakdownBars.every((b) => Math.abs((b.fillW / b.barW) * 100 - Math.max(2, Math.min(100, b.pct))) <= 2), `progress line widths match displayed percentages (${JSON.stringify(breakdownBars.slice(0, 4))})`);
 
-  const layoutGap = await page.evaluate(() => {
+  const layoutInfo = await page.evaluate(() => {
     const breakdown = document.querySelector('.breakdown-layout').getBoundingClientRect();
     const recent = document.querySelector('[data-testid="recent-card"]').getBoundingClientRect();
-    return recent.top - breakdown.bottom;
+    const historyHead = Array.from(document.querySelectorAll('.section-head')).find((el) => /Complete Transaction History/.test(el.textContent || ''));
+    const headRect = historyHead ? historyHead.getBoundingClientRect() : null;
+    return { breakdownTop: breakdown.top, breakdownBottom: breakdown.bottom, recentTop: recent.top, recentHeight: recent.height, historyTop: headRect ? headRect.top : null };
   });
-  assert(layoutGap >= 12, `Other Expenses and Recent Transactions are separated by a visible margin (gap ${layoutGap}px)`);
+  assert(layoutInfo.recentHeight > 100, 'Recent Transactions card visible in balanced layout');
+  assert(layoutInfo.recentTop > layoutInfo.breakdownTop && layoutInfo.recentTop < layoutInfo.breakdownBottom, 'Recent Transactions sits beside Other Expenses in balanced columns');
+  assert(layoutInfo.historyTop !== null && layoutInfo.historyTop - layoutInfo.breakdownBottom >= 12, 'Balanced breakdown and Complete History are separated by a visible margin');
   assertIncludes(await page.locator('.income-card').innerText(), 'Only the Total Income group counts as income.', 'income note');
 
   const info = await page.evaluate(() => {
@@ -142,6 +170,22 @@ test('R02', 'December 2025 reconciliation, stat values, pending panel and sample
   assert(info.sampleTxns, 'sample transaction flags');
   assertEq(JSON.stringify(info.months), JSON.stringify(['2025-12']), 'selected months default Dec');
   assertEq(info.active, '2025-12', 'active month Dec');
+
+  const otherExpected = await page.evaluate(() => {
+    const s = window.FinLens.react.getState();
+    const summary = window.FinLens.calculations.summarizeSelection(s, s.settings.selectedMonths);
+    return summary.expenseDistribution.slice(8).reduce((n, b) => n + b.count, 0);
+  });
+  const otherLabels = await page.evaluate(() => Chart.getChart(document.querySelector('[data-testid="chart-category"]')).data.labels.slice());
+  await clickChart(t, 'chart-category', 0, otherLabels.length - 1);
+  await waitModal(page, 'drill-modal');
+  assertEq(await modalTitle(page), 'Other expenses', 'Other drill title');
+  assertEq(await page.locator('[data-testid="drill-item"]').count(), otherExpected, 'Other drill lists all remaining category transactions');
+  await page.click('[data-testid="drill-open-transactions"]');
+  await waitState(page, () => window.location.hash === '#/transactions' && !!(window.FinLens.grids && window.FinLens.grids.transactions));
+  await waitGrid(page, 'transactions', 1);
+  await page.waitForFunction((n) => window.FinLens.grids.transactions.getDisplayedRowCount() === n, otherExpected, { timeout: 5000 });
+  assertIncludes(await page.locator('.filter-chip').first().innerText(), 'Categories:', 'Other drill opens Transactions with remaining-category filter chip');
 });
 
 /* ----- R03 ----- */

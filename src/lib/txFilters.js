@@ -3,7 +3,7 @@ import { simplifyDescription } from './format.js';
 const filterStore = {};
 
 export function defaultFilters() {
-  return { search: '', category: 'all', direction: 'all', status: 'all', from: '', to: '' };
+  return { search: '', category: 'all', direction: 'all', status: 'all', from: '', to: '', categories: null };
 }
 
 export function getStoredFilters(tableId) {
@@ -51,7 +51,12 @@ export function filterTransactions(transactions, filters, state) {
     if (filters.from && t.date < filters.from) return false;
     if (filters.to && t.date > filters.to) return false;
     const pending = effectivePending(t, catMap);
-    if (filters.category === '__pending__') { if (!pending) return false; }
+    const multi = Array.isArray(filters.categories) && filters.categories.length > 0;
+    if (multi) {
+      const ids = filters.categories;
+      if (pending) { if (!ids.includes('__pending__')) return false; }
+      else if (!ids.includes(t.categoryId)) return false;
+    } else if (filters.category === '__pending__') { if (!pending) return false; }
     else if (filters.category !== 'all') { if (pending || t.categoryId !== filters.category) return false; }
     if (filters.status !== 'all') {
       const status = filters.status;
@@ -68,13 +73,22 @@ export function filterTransactions(transactions, filters, state) {
 }
 
 export function hasActiveFilters(f) {
-  return !!(f.search || f.category !== 'all' || f.direction !== 'all' || f.status !== 'all' || f.from || f.to);
+  return !!(f.search || (Array.isArray(f.categories) && f.categories.length) || f.category !== 'all' || f.direction !== 'all' || f.status !== 'all' || f.from || f.to);
 }
 
 export function filterChips(f, catMap) {
   const chips = [];
   if (f.search) chips.push({ key: 'search', label: 'Search: "' + f.search + '"' });
-  if (f.category !== 'all') chips.push({ key: 'category', label: 'Category: ' + (f.category === '__pending__' ? 'Pending / uncategorized' : (catMap[f.category] ? catMap[f.category].name : f.category)) });
+  if (Array.isArray(f.categories) && f.categories.length) {
+    let label;
+    if (f.categories.length === 1) {
+      const id = f.categories[0];
+      label = id === '__pending__' ? 'Pending / uncategorized' : (catMap[id] ? catMap[id].name : id);
+    } else {
+      label = f.categories.length + ' categories selected';
+    }
+    chips.push({ key: 'categories', label: 'Categories: ' + label });
+  } else if (f.category !== 'all') chips.push({ key: 'category', label: 'Category: ' + (f.category === '__pending__' ? 'Pending / uncategorized' : (catMap[f.category] ? catMap[f.category].name : f.category)) });
   if (f.direction !== 'all') chips.push({ key: 'direction', label: f.direction === 'debit' ? 'Debits' : 'Credits' });
   if (f.status !== 'all') chips.push({ key: 'status', label: ({ auto: 'Auto', rule: 'By rule', user: 'Confirmed', pending: 'Pending', needs_review: 'Needs review', uncategorized: 'Uncategorized' }[f.status] || f.status) });
   if (f.from) chips.push({ key: 'from', label: 'From ' + window.FinLens.utils.formatDate(f.from) });

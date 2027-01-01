@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../store.jsx';
 import { Icon } from '../icons.jsx';
-import ChartCanvas, { baseTooltip, chartTokens, legend } from '../components/charts.jsx';
+import ChartCanvas, { baseTooltip, chartTokens, gradientFill, gridLines, legend, multiGradientFill } from '../components/charts.jsx';
 import TransactionPanel from '../components/TransactionPanel.jsx';
 import DrillModal from '../components/DrillModal.jsx';
 import NarrationModal from '../components/NarrationModal.jsx';
@@ -16,7 +16,7 @@ import { navigateTo } from '../lib/hashRoute.js';
 import { categoryMapOf, defaultFilters, effectivePending, resetStoredFilters, setStoredFilters } from '../lib/txFilters.js';
 
 function axisTick(th) {
-  return { color: th.muted, font: { size: 10.5, family: 'Poppins' }, callback: (v) => formatINRShort(v) };
+  return { color: th.muted, font: { size: 11.5, family: 'Poppins' }, callback: (v) => formatINRShort(v) };
 }
 
 function StatCard({ id, label, value, help, icon, accent, smallValue }) {
@@ -28,6 +28,15 @@ function StatCard({ id, label, value, help, icon, accent, smallValue }) {
       </div>
       <div className={'stat-value' + (smallValue ? ' small-val' : '')}>{value}</div>
       <div className="stat-help">{help}</div>
+    </div>
+  );
+}
+
+function StatGroup({ label, icon, children, cols }) {
+  return (
+    <div className="stat-group" data-testid={'stat-group-' + label.toLowerCase().replace(/[^a-z]+/g, '-')}>
+      <div className="stat-group-label"><Icon name={icon} size={13} /><span>{label}</span></div>
+      <div className="stat-group-cards" style={{ '--stat-cols': cols }}>{children}</div>
     </div>
   );
 }
@@ -126,6 +135,7 @@ export default function DashboardView() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [sampleConfirm, setSampleConfirm] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
+  const [showAllCategories, setShowAllCategories] = useState(false);
   const exportRef = useRef(null);
 
   useEffect(() => {
@@ -134,6 +144,13 @@ export default function DashboardView() {
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, [exportOpen]);
+
+  const scrollToSection = useCallback((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const reduce = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }, []);
 
   const openDrill = useCallback((title, subtitle, txns, kind, filterPatch) => {
     setDrill({ title, subtitle, txns, kind: kind || 'debit', filterPatch: filterPatch || null });
@@ -226,18 +243,18 @@ export default function DashboardView() {
   // Chart configs
   const chartMemo = useMemo(() => {
     const expBuckets = summary.expenseDistribution || [];
-    const labelOf = (b) => displayBucketName(b);
+    const labelOf = (b) => (b && b.isOther ? 'Other' : displayBucketName(b));
     const configs = {};
 
     const incomeTotal = summary.totalIncomePaise + summary.totalExpensesPaise;
     if (incomeTotal > 0) {
       configs.incomeExpense = {
         type: 'bar',
-        data: { labels: ['Income', 'Expenses'], datasets: [{ label: 'Amount', data: [summary.totalIncomePaise, summary.totalExpensesPaise], backgroundColor: [th.positive, th.negative], borderRadius: 8, borderSkipped: false, maxBarThickness: 96, categoryPercentage: 0.5 }] },
+        data: { labels: ['Income', 'Expenses'], datasets: [{ label: 'Amount', data: [summary.totalIncomePaise, summary.totalExpensesPaise], backgroundColor: multiGradientFill([th.positive, th.negative]), borderRadius: 8, borderSkipped: false, maxBarThickness: 96, categoryPercentage: 0.5 }] },
         options: {
           responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
           plugins: { legend: { display: false }, tooltip: baseTooltip(th, (c, v) => ' ' + c.label + ': ' + formatINR(v)) },
-          scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.ink2, font: { size: 12, family: 'Poppins', weight: '500' } } }, y: { beginAtZero: true, grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
+          scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.ink2, font: { size: 12, family: 'Poppins', weight: '500' } } }, y: { beginAtZero: true, grid: gridLines(th), border: { display: false }, ticks: axisTick(th) } },
           onClick: (evt, els) => {
             if (!els.length) return;
             if (els[0].index === 0) openDrill('Income transactions', 'Counts toward Total Income · ' + selectionTitle(selectedMonths), summary.income.incomeTxns, 'credit');
@@ -260,19 +277,44 @@ export default function DashboardView() {
           }
         }
       };
+      let categoryBuckets = expBuckets;
+      if (!showAllCategories && expBuckets.length > 8) {
+        const top = expBuckets.slice(0, 8);
+        const rest = expBuckets.slice(8);
+        const restTxns = [];
+        const categories = [];
+        let restTotal = 0, restCount = 0;
+        rest.forEach((b) => {
+          restTotal += b.totalPaise || 0;
+          restCount += b.count || 0;
+          (b.txns || []).forEach((t) => restTxns.push(t));
+          const id = b.pending ? '__pending__' : b.categoryId;
+          if (id && !categories.includes(id)) categories.push(id);
+        });
+        const pct = summary.totalExpensesPaise > 0 ? (restTotal / summary.totalExpensesPaise) * 100 : 0;
+        categoryBuckets = top.concat([{
+          categoryId: '__other__', name: 'Other', isOther: true, color: th.muted,
+          totalPaise: restTotal, count: restCount, pct, txns: restTxns, pending: false,
+          categories, hiddenCount: rest.length
+        }]);
+      }
       configs.categoryBar = {
         type: 'bar',
-        data: { labels: expBuckets.map(labelOf), datasets: [{ label: 'Expenses', data: expBuckets.map((b) => b.totalPaise), backgroundColor: expBuckets.map((b) => b.color), borderRadius: 5, borderSkipped: false, maxBarThickness: 22, categoryPercentage: 0.78 }] },
+        data: { labels: categoryBuckets.map(labelOf), datasets: [{ label: 'Expenses', data: categoryBuckets.map((b) => b.totalPaise), backgroundColor: multiGradientFill(categoryBuckets.map((b) => b.color), { horizontal: true }), borderRadius: 6, borderSkipped: false, maxBarThickness: 24, categoryPercentage: 0.78 }] },
         options: {
           indexAxis: 'y', responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
-          plugins: { legend: { display: false }, tooltip: baseTooltip(th, (c, v) => { const b = expBuckets[c.dataIndex]; return ' ' + labelOf(b) + ': ' + formatINR(v) + ' (' + b.count + ' txn' + (b.count === 1 ? '' : 's') + ')'; }) },
+          plugins: { legend: { display: false }, tooltip: baseTooltip(th, (c, v) => { const b = categoryBuckets[c.dataIndex]; return ' ' + labelOf(b) + ': ' + formatINR(v) + ' (' + b.count + ' txn' + (b.count === 1 ? '' : 's') + ')'; }) },
           scales: {
-            x: { beginAtZero: true, grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) },
-            y: { grid: { display: false }, border: { display: false }, ticks: { autoSkip: false, color: th.ink2, font: { size: 10.5, family: 'Poppins' }, callback: function (value) { const l = this.getLabelForValue(value); return l.length > 22 ? l.slice(0, 21) + '…' : l; } } }
+            x: { beginAtZero: true, grid: gridLines(th), border: { display: false }, ticks: axisTick(th) },
+            y: { grid: { display: false }, border: { display: false }, ticks: { autoSkip: false, color: th.ink2, font: { size: 11.5, family: 'Poppins' }, callback: function (value) { const l = this.getLabelForValue(value); return l.length > 22 ? l.slice(0, 21) + '…' : l; } } }
           },
           onClick: (evt, els) => {
             if (!els.length) return;
-            const b = expBuckets[els[0].index]; if (!b) return;
+            const b = categoryBuckets[els[0].index]; if (!b) return;
+            if (b.isOther) {
+              openDrill('Other expenses', formatINR(b.totalPaise) + ' · ' + b.count + ' transaction' + (b.count === 1 ? '' : 's') + ' · ' + b.categories.length + ' categories', b.txns, 'debit', { direction: 'debit', categories: b.categories });
+              return;
+            }
             openDrill(labelOf(b), formatINR(b.totalPaise) + ' · ' + b.count + ' transaction' + (b.count === 1 ? '' : 's') + ' · ' + b.pct.toFixed(1) + '% of Total Expenses', b.txns, 'debit', b.pending ? { category: '__pending__', direction: 'debit' } : { category: b.categoryId, direction: 'debit' });
           }
         }
@@ -285,15 +327,15 @@ export default function DashboardView() {
         data: {
           labels: trendMonths.map((m) => m.shortLabel),
           datasets: [
-            { label: 'Credits', data: trendMonths.map((m) => m.creditsPaise), borderColor: th.positive, backgroundColor: th.positive, tension: 0.35, pointRadius: 3.5, pointHoverRadius: 6, borderWidth: 2.2, fill: false },
-            { label: 'Debits', data: trendMonths.map((m) => m.debitsPaise), borderColor: th.negative, backgroundColor: th.negative, tension: 0.35, pointRadius: 3.5, pointHoverRadius: 6, borderWidth: 2.2, fill: false },
-            { label: 'Net cash flow', data: trendMonths.map((m) => m.netCashFlowPaise), borderColor: th.primary, backgroundColor: th.primary, tension: 0.35, pointRadius: 3.5, pointHoverRadius: 6, borderWidth: 2.2, borderDash: [5, 4], fill: false }
+            { label: 'Credits', data: trendMonths.map((m) => m.creditsPaise), borderColor: th.positive, backgroundColor: gradientFill(th.positive, { alphaTop: 0.22, alphaBottom: 0.01 }), tension: 0.35, pointRadius: 3.5, pointHoverRadius: 6, borderWidth: 2.2, fill: true, pointBackgroundColor: th.positive },
+            { label: 'Debits', data: trendMonths.map((m) => m.debitsPaise), borderColor: th.negative, backgroundColor: gradientFill(th.negative, { alphaTop: 0.18, alphaBottom: 0.01 }), tension: 0.35, pointRadius: 3.5, pointHoverRadius: 6, borderWidth: 2.2, fill: true, pointBackgroundColor: th.negative },
+            { label: 'Net cash flow', data: trendMonths.map((m) => m.netCashFlowPaise), borderColor: th.primary, backgroundColor: th.primary, tension: 0.35, pointRadius: 3.5, pointHoverRadius: 6, borderWidth: 2.2, borderDash: [5, 4], fill: false, pointBackgroundColor: th.primary }
           ]
         },
         options: {
           responsive: true, maintainAspectRatio: false, animation: { duration: 200 }, interaction: { mode: 'index', intersect: false },
           plugins: { legend: legend(th, true, 'bottom'), tooltip: baseTooltip(th) },
-          scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 10.5, family: 'Poppins' } } }, y: { grid: { color: th.grid }, border: { display: false }, ticks: axisTick(th) } },
+          scales: { x: { grid: { display: false }, border: { display: false }, ticks: { color: th.muted, font: { size: 11.5, family: 'Poppins' } } }, y: { grid: gridLines(th), border: { display: false }, ticks: axisTick(th) } },
           onClick: (evt, els) => {
             if (!els.length) return;
             const m = trendMonths[els[0].index]; if (!m) return;
@@ -322,7 +364,7 @@ export default function DashboardView() {
       };
     }
     return configs;
-  }, [summary, allTrends, th, selectedMonths, openDrill, commit]);
+  }, [summary, allTrends, th, selectedMonths, openDrill, commit, showAllCategories]);
 
   // Empty app → onboarding
   if (!state.statements.length || !summary.hasData) {
@@ -365,7 +407,7 @@ export default function DashboardView() {
 
   return (
     <div className="view-enter">
-      <div className="dash-hero">
+      <div className="dash-hero" id="dash-overview">
         <div>
           <h2 data-testid="dash-month-title">{title}</h2>
           <div className="dash-sub">{sub}</div>
@@ -403,15 +445,28 @@ export default function DashboardView() {
 
       {showReconBanner ? <ReconBanner summary={summary} state={state} /> : null}
 
+      <nav className="dash-jumps" aria-label="Dashboard sections" data-testid="dash-jumps">
+        <button type="button" onClick={() => scrollToSection('dash-overview')} data-testid="dash-jump-overview"><Icon name="dashboard" size={14} /> Overview</button>
+        <button type="button" onClick={() => scrollToSection('dash-charts')} data-testid="dash-jump-charts"><Icon name="reports" size={14} /> Charts</button>
+        <button type="button" onClick={() => scrollToSection('dash-breakdown')} data-testid="dash-jump-breakdown"><Icon name="receipt" size={14} /> Breakdown</button>
+        <button type="button" onClick={() => scrollToSection('dash-history')} data-testid="dash-jump-history"><Icon name="transactions" size={14} /> History</button>
+      </nav>
+
       <div className="stat-grid">
-        <StatCard id="opening" label="Opening Balance" value={summary.openingBalancePaise === null ? 'Not available' : formatINR(summary.openingBalancePaise)} help={summary.openingBalancePaise === null ? 'Not in statement' : 'Statement opening'} icon="wallet" accent="neutral" smallValue={summary.openingBalancePaise === null} />
-        <StatCard id="credits" label="Total Credits" value={formatINR(summary.totalCreditsPaise)} help="All money in" icon="arrowDown" accent="positive" />
-        <StatCard id="debits" label="Total Debits" value={formatINR(summary.totalDebitsPaise)} help="All money out" icon="arrowUp" accent="negative" />
-        <StatCard id="income" label="Total Income" value={formatINR(summary.totalIncomePaise)} help="Excludes refunds & transfers" icon="trendUp" accent="positive" />
-        <StatCard id="refunds" label="Total Refunds" value={formatINR(summary.totalRefundsPaise)} help="Not income" icon="refresh" accent="positive" />
-        <StatCard id="expenses" label="Total Expenses" value={formatINR(summary.totalExpensesPaise)} help="Spending, excl. own transfers" icon="receipt" accent="negative" />
-        <StatCard id="closing" label="Closing Balance" value={summary.closingBalancePaise === null ? 'Not available' : formatINR(summary.closingBalancePaise)} help={summary.closingBalancePaise === null ? 'Not in statement' : 'Statement closing'} icon="wallet" accent="neutral" smallValue={summary.closingBalancePaise === null} />
-        <StatCard id="net" label="Net Cash Flow" value={formatINR(summary.netCashFlowPaise, { signed: true })} help="Credits − debits" icon={summary.netCashFlowPaise >= 0 ? 'trendUp' : 'trendDown'} accent={summary.netCashFlowPaise >= 0 ? 'positive' : 'negative'} />
+        <StatGroup label="Balances" icon="wallet" cols={2}>
+          <StatCard id="opening" label="Opening Balance" value={summary.openingBalancePaise === null ? 'Not available' : formatINR(summary.openingBalancePaise)} help={summary.openingBalancePaise === null ? 'Not in statement' : 'Statement opening'} icon="wallet" accent="neutral" smallValue={summary.openingBalancePaise === null} />
+          <StatCard id="closing" label="Closing Balance" value={summary.closingBalancePaise === null ? 'Not available' : formatINR(summary.closingBalancePaise)} help={summary.closingBalancePaise === null ? 'Not in statement' : 'Statement closing'} icon="wallet" accent="neutral" smallValue={summary.closingBalancePaise === null} />
+        </StatGroup>
+        <StatGroup label="Cash flow" icon="transactions" cols={3}>
+          <StatCard id="credits" label="Total Credits" value={formatINR(summary.totalCreditsPaise)} help="All money in" icon="arrowDown" accent="positive" />
+          <StatCard id="debits" label="Total Debits" value={formatINR(summary.totalDebitsPaise)} help="All money out" icon="arrowUp" accent="negative" />
+          <StatCard id="net" label="Net Cash Flow" value={formatINR(summary.netCashFlowPaise, { signed: true })} help="Credits − debits" icon={summary.netCashFlowPaise >= 0 ? 'trendUp' : 'trendDown'} accent={summary.netCashFlowPaise >= 0 ? 'positive' : 'negative'} />
+        </StatGroup>
+        <StatGroup label="Income & spending" icon="receipt" cols={3}>
+          <StatCard id="income" label="Total Income" value={formatINR(summary.totalIncomePaise)} help="Excludes refunds & transfers" icon="trendUp" accent="positive" />
+          <StatCard id="refunds" label="Total Refunds" value={formatINR(summary.totalRefundsPaise)} help="Not income" icon="refresh" accent="positive" />
+          <StatCard id="expenses" label="Total Expenses" value={formatINR(summary.totalExpensesPaise)} help="Spending, excl. own transfers" icon="receipt" accent="negative" />
+        </StatGroup>
       </div>
       <div className="stat-strip" data-testid="stat-strip">
         <span className="strip-item" title="Total Expenses − refunds − reimbursements"><Icon name="receipt" size={14} /> Net spending <strong className={summary.netSpendingPaise < 0 ? 'pos' : ''}>{formatINR(summary.netSpendingPaise, { signed: true })}</strong></span>
@@ -448,26 +503,31 @@ export default function DashboardView() {
         </div>
       ) : null}
 
-      <div className="chart-grid">
+      <div className={'chart-grid' + (selectedMonths.length === 1 ? ' single-month' : '')} id="dash-charts">
         <div className="card chart-card">
           <div className="card-head"><div><h3>Income vs Expenses</h3></div></div>
-          <ChartCanvas testId="chart-income-expense" config={chartMemo.incomeExpense} empty={!chartMemo.incomeExpense} emptyText="No income or expenses for this selection." title="Click a bar to view transactions" ariaLabel="Bar chart comparing total income and total expenses" />
+          <ChartCanvas testId="chart-income-expense" config={chartMemo.incomeExpense} empty={!chartMemo.incomeExpense} emptyText="No income or expenses for this selection." title="Click a bar to view transactions" ariaLabel="Bar chart comparing total income and total expenses" compact={selectedMonths.length === 1} />
         </div>
         <div className="card chart-card">
           <div className="card-head"><div><h3>Expense Distribution</h3><p>Share of spending</p></div></div>
-          <ChartCanvas testId="chart-expense-dist" config={chartMemo.expenseDist} empty={!chartMemo.expenseDist} emptyText="No expenses for this selection." title="Click a slice to view transactions" ariaLabel="Doughnut chart of expense distribution by category" />
+          <ChartCanvas testId="chart-expense-dist" config={chartMemo.expenseDist} empty={!chartMemo.expenseDist} emptyText="No expenses for this selection." title="Click a slice to view transactions" ariaLabel="Doughnut chart of expense distribution by category" compact={selectedMonths.length === 1} />
         </div>
         <div className="card chart-card">
           <div className="card-head"><div><h3>Monthly Cash Flow</h3><p>Across imported months</p></div></div>
-          <ChartCanvas testId="chart-cashflow" config={chartMemo.cashflow} empty={!chartMemo.cashflow} emptyText="No months imported yet." title="Click a month to select it" ariaLabel="Line chart of monthly credits, debits and net cash flow" />
+          <ChartCanvas testId="chart-cashflow" config={chartMemo.cashflow} empty={!chartMemo.cashflow} emptyText="No months imported yet." title="Click a month to select it" ariaLabel="Line chart of monthly credits, debits and net cash flow" compact={selectedMonths.length === 1} />
         </div>
         <div className="card chart-card">
           <div className="card-head"><div><h3>Debits vs Credits</h3><p>Money out vs in</p></div></div>
-          <ChartCanvas testId="chart-debit-credit" config={chartMemo.debitCredit} empty={!chartMemo.debitCredit} emptyText="No debits or credits for this selection." title="Click a slice to view transactions" ariaLabel="Doughnut chart comparing total debits and total credits" />
+          <ChartCanvas testId="chart-debit-credit" config={chartMemo.debitCredit} empty={!chartMemo.debitCredit} emptyText="No debits or credits for this selection." title="Click a slice to view transactions" ariaLabel="Doughnut chart comparing total debits and total credits" compact={selectedMonths.length === 1} />
         </div>
         <div className="card chart-card span-2">
-          <div className="card-head"><div><h3>Category-wise Expenses</h3><p>Largest first</p></div></div>
-          <ChartCanvas testId="chart-category" config={chartMemo.categoryBar} empty={!chartMemo.categoryBar} emptyText="No expenses for this selection." title="Click a bar to view transactions" ariaLabel="Horizontal bar chart of expenses by category" />
+          <div className="card-head">
+            <div><h3>Category-wise Expenses</h3><p>Largest first{showAllCategories ? '' : ' · top 8 + Other'}</p></div>
+            <button type="button" className="link-btn" data-testid="category-show-all" aria-pressed={showAllCategories} onClick={() => setShowAllCategories((v) => !v)}>
+              {showAllCategories ? 'Top 8 only' : 'Show all categories'}
+            </button>
+          </div>
+          <ChartCanvas testId="chart-category" config={chartMemo.categoryBar} empty={!chartMemo.categoryBar} emptyText="No expenses for this selection." title="Click a bar to view transactions" ariaLabel="Horizontal bar chart of expenses by category" compact={selectedMonths.length === 1 && !showAllCategories ? true : false} />
         </div>
       </div>
 
@@ -476,7 +536,7 @@ export default function DashboardView() {
         <Spotlight kind="tiffin" title="Tiffin" icon="utensils" bucket={summary.tiffin} txns={sortedTiffin} testId="spotlight-tiffin" />
       </div>
 
-      <div className="breakdown-layout">
+      <div className="breakdown-layout" id="dash-breakdown">
         <div className="card breakdown-card" data-testid="other-expenses-card">
           <div className="card-head"><div><h3>Other Expenses</h3><p>Excludes Rent &amp; Tiffin.</p></div></div>
           <div className="card-body">
@@ -525,57 +585,59 @@ export default function DashboardView() {
           </div>
         </div>
 
-        <div className="card income-card" data-testid="income-card">
-          <div className="card-head"><div><h3>Income &amp; Refunds</h3><p>What counts as income — and what doesn't.</p></div></div>
-          <div className="card-body">
-            <div className="income-list">
-              {incomeRows.map((r) => {
-                const cls = r.group === 'subtotal' ? ' subtotal' : r.group === 'total' ? ' total' : '';
-                const label = r.key === 'excluded-credits' ? 'Internal / excluded credits' : r.label;
-                const zero = r.totalPaise === 0 && r.group !== 'subtotal' && r.group !== 'total';
-                return (
-                  <div key={r.key} className={'income-row' + cls} data-testid={'income-row-' + r.key}>
-                    <span className="income-label">
-                      {r.color ? <span className="dot" style={{ background: r.color }} /> : null}
-                      <span>{label}</span>
-                      {r.key !== '__total_credits__' ? <span className="income-count">{r.count} txn{r.count === 1 ? '' : 's'}</span> : null}
-                    </span>
-                    <span className={'income-val' + (zero ? ' muted' : '')}>{formatINR(r.totalPaise)}</span>
-                  </div>
-                );
-              })}
+        <div className="breakdown-side">
+          <div className="card income-card" data-testid="income-card">
+            <div className="card-head"><div><h3>Income &amp; Refunds</h3><p>What counts as income — and what doesn't.</p></div></div>
+            <div className="card-body">
+              <div className="income-list">
+                {incomeRows.map((r) => {
+                  const cls = r.group === 'subtotal' ? ' subtotal' : r.group === 'total' ? ' total' : '';
+                  const label = r.key === 'excluded-credits' ? 'Internal / excluded credits' : r.label;
+                  const zero = r.totalPaise === 0 && r.group !== 'subtotal' && r.group !== 'total';
+                  return (
+                    <div key={r.key} className={'income-row' + cls} data-testid={'income-row-' + r.key}>
+                      <span className="income-label">
+                        {r.color ? <span className="dot" style={{ background: r.color }} /> : null}
+                        <span>{label}</span>
+                        {r.key !== '__total_credits__' ? <span className="income-count">{r.count} txn{r.count === 1 ? '' : 's'}</span> : null}
+                      </span>
+                      <span className={'income-val' + (zero ? ' muted' : '')}>{formatINR(r.totalPaise)}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="note-line"><Icon name="info" size={14} /> Only the Total Income group counts as income.</div>
             </div>
-            <div className="note-line"><Icon name="info" size={14} /> Only the Total Income group counts as income.</div>
+          </div>
+
+          <div className="card recent-card" data-testid="recent-card">
+            <div className="card-head"><div><h3>Recent Transactions</h3><p>Latest 6</p></div><button type="button" className="link-btn" data-testid="recent-view-all" onClick={() => navigateTo('transactions')}>View all <Icon name="chevronRight" size={14} /></button></div>
+            {recent.length ? (
+              <div className="mini-txn-list">
+                {recent.map((t) => {
+                  const pending = effectivePending(t, catMap);
+                  const cat = t.categoryId ? catMap[t.categoryId] : null;
+                  const color = pending ? 'var(--warning-bright)' : (cat ? cat.color : 'var(--muted)');
+                  const isDebit = t.debitPaise > 0;
+                  const label = pending ? (t.status === 'needs_review' ? 'Needs review' : 'Uncategorized') : (cat ? cat.name : '');
+                  return (
+                    <div key={t.id} className="mini-txn" data-testid="recent-item" title={t.description}>
+                      <span className="mini-txn-ico" style={{ '--cat': color }}><Icon name={pending ? 'alert' : (isDebit ? 'arrowUp' : 'arrowDown')} size={16} /></span>
+                      <div className="mini-txn-main">
+                        <div className="mini-txn-desc">{simplifyDescription(t.description).display}</div>
+                        <div className="mini-txn-meta"><span>{formatDate(t.date)}</span><span>·</span><span>{label}{t.isSample ? ' · Sample' : ''}</span></div>
+                      </div>
+                      <div className={'mini-txn-amt ' + (isDebit ? 'debit' : 'credit')}>{isDebit ? '-' : '+'}{formatINR(isDebit ? t.debitPaise : t.creditPaise)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : <div className="empty-state" style={{ padding: 24 }}><p>No transactions yet.</p></div>}
           </div>
         </div>
       </div>
 
-      <div className="card recent-card" data-testid="recent-card">
-        <div className="card-head"><div><h3>Recent Transactions</h3><p>Latest 6</p></div><button type="button" className="link-btn" data-testid="recent-view-all" onClick={() => navigateTo('transactions')}>View all <Icon name="chevronRight" size={14} /></button></div>
-        {recent.length ? (
-          <div className="mini-txn-list">
-            {recent.map((t) => {
-              const pending = effectivePending(t, catMap);
-              const cat = t.categoryId ? catMap[t.categoryId] : null;
-              const color = pending ? 'var(--warning-bright)' : (cat ? cat.color : 'var(--muted)');
-              const isDebit = t.debitPaise > 0;
-              const label = pending ? (t.status === 'needs_review' ? 'Needs review' : 'Uncategorized') : (cat ? cat.name : '');
-              return (
-                <div key={t.id} className="mini-txn" data-testid="recent-item" title={t.description}>
-                  <span className="mini-txn-ico" style={{ '--cat': color }}><Icon name={pending ? 'alert' : (isDebit ? 'arrowUp' : 'arrowDown')} size={16} /></span>
-                  <div className="mini-txn-main">
-                    <div className="mini-txn-desc">{simplifyDescription(t.description).display}</div>
-                    <div className="mini-txn-meta"><span>{formatDate(t.date)}</span><span>·</span><span>{label}{t.isSample ? ' · Sample' : ''}</span></div>
-                  </div>
-                  <div className={'mini-txn-amt ' + (isDebit ? 'debit' : 'credit')}>{isDebit ? '-' : '+'}{formatINR(isDebit ? t.debitPaise : t.creditPaise)}</div>
-                </div>
-              );
-            })}
-          </div>
-        ) : <div className="empty-state" style={{ padding: 24 }}><p>No transactions yet.</p></div>}
-      </div>
-
-      <div className="section-head">
+      <div className="section-head" id="dash-history">
         <div><h2>Complete Transaction History</h2><p>All {summary.txnCount} transactions · {title}</p></div>
       </div>
       <TransactionPanel tableId="dashboard-history" transactions={summary.transactions} pageSize={10} compact onEdit={setEditingTxnId} onViewOriginal={setOriginalTxn} />

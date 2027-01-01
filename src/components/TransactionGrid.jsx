@@ -5,6 +5,7 @@ import { Icon } from '../icons.jsx';
 import { useApp } from '../store.jsx';
 import { categoryMapOf, effectivePending, txnSource } from '../lib/txFilters.js';
 import { formatINR, formatDate, simplifyDescription, sourceLabel } from '../lib/format.js';
+import { isCompactDensity, subscribeGridDensity } from '../lib/gridDensity.js';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -16,7 +17,7 @@ if (typeof window !== 'undefined') {
   };
 }
 
-function buildTheme() {
+function buildTheme(rowHeight) {
   const cs = getComputedStyle(document.documentElement);
   const v = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback;
   return themeQuartz.withParams({
@@ -31,7 +32,7 @@ function buildTheme() {
     accentColor: v('--primary', '#1d4ed8'),
     wrapperBorderRadius: '14px',
     headerHeight: 42,
-    rowHeight: 64,
+    rowHeight,
     fontFamily: '"Poppins", "Segoe UI", sans-serif',
     fontSize: '12.5px'
   });
@@ -128,8 +129,12 @@ export default function TransactionGrid({ tableId, rows, pageSize = 25, height =
   const { state, actualTheme } = useApp();
   const apiRef = useRef(null);
   const [displayedCount, setDisplayedCount] = useState(rows.length);
+  const [dense, setDense] = useState(() => isCompactDensity());
   const catMap = useMemo(() => categoryMapOf(state), [state]);
-  const theme = useMemo(() => buildTheme(), [actualTheme]);
+  const rowHeight = dense ? 54 : 64;
+  const theme = useMemo(() => buildTheme(rowHeight), [actualTheme, rowHeight]);
+
+  useEffect(() => subscribeGridDensity(() => setDense(isCompactDensity())), []);
 
   useEffect(() => { setDisplayedCount(rows.length); }, [rows.length]);
 
@@ -232,10 +237,11 @@ export default function TransactionGrid({ tableId, rows, pageSize = 25, height =
 
   return (
     <div className="grid-wrap" data-testid={tableId + '-grid-wrap'}>
-      <div className={'grid-host ag-theme-finlens' + (height === 'compact' ? ' compact' : '')} data-testid={tableId + '-grid'}>
+      <div className={'grid-host ag-theme-finlens' + (height === 'compact' ? ' compact' : '') + (dense ? ' density-compact' : '')} data-testid={tableId + '-grid'} data-density={dense ? 'compact' : 'comfortable'}>
         <AgGridReact
           key={actualTheme}
           theme={theme}
+          rowHeight={rowHeight}
           rowData={rowData}
           columnDefs={columnDefs}
           defaultColDef={defaultColDef}

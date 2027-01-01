@@ -1,0 +1,38 @@
+{
+  "name": "finlens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FinLens — local-first personal finance and bank statement analyzer (React UI + local Node/MySQL backend).",
+  "scripts": {
+    "build": "vite build",
+    "start": "node server/server.mjs",
+    "serve": "node server/server.mjs",
+    "db:init": "node server/admin.mjs init",
+    "db:start": "node server/admin.mjs start",
+    "db:stop": "node server/admin.mjs stop",
+    "db:status": "node server/admin.mjs status",
+    "db:reset": "node server/admin.mjs reset",
+    "test": "node tests/run-tests.mjs",
+    "test:db": "node tests/server/run-db-tests.mjs",
+    "test:e2e": "npm run build && node tests/react-e2e.mjs",
+    "test:all": "npm run build && node tests/run-tests.mjs && node tests/server/run-db-tests.mjs && node tests/react-e2e.mjs"
+  },
+  "dependencies": {
+    "ag-grid-community": "34.3.1",
+    "ag-grid-react": "34.3.1",
+    "chart.js": "4.6.4",
+    "jspdf": "2.5.2",
+    "jspdf-autotable": "3.8.4",
+    "lucide-react": "^1.98.0",
+    "mysql2": "3.11.5",
+    "pdfjs-dist": "3.11.174",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "1.55.0",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+server/.env
+server/mysql-data/
+server/*.log
+server/*.err
+.DS_Store
+test-results/
+
+docs/AccountStatement_*.pdf

@@ -307,6 +307,7 @@ test('R24', 'Multi-select + AG Grid combined: filter/sort, edit persists, pendin
   assertEq((await page.locator('.modal h2').innerText()).trim(), 'Choose a month for the PDF', 'PDF chooser title');
   assert(await page.locator('[data-testid="pdf-month-2025-12"]').isDisabled(), 'pending Dec PDF disabled in chooser');
   assert(!(await page.locator('[data-testid="pdf-month-2025-11"]').isDisabled()), 'Nov PDF enabled in chooser');
+  assert(await page.locator('[data-testid="pdf-ready-all"]').isVisible(), 'Download ready months button visible in mixed pending chooser');
   assertEq(await page.locator('.modal').getByText('3 to confirm').count(), 1, 'chooser shows pending count');
   await closeModal(page);
 });

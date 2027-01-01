@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { utils } from '../helpers/load-core.mjs';
+import { utils, exportsApi } from '../helpers/load-core.mjs';
 
 export default function (t) {
   t.test('UTIL-01 formatINRShort uses k/L/Cr correctly for paise inputs', function () {
@@ -22,5 +22,12 @@ export default function (t) {
     for (const [paise, expected] of cases) {
       assert.equal(utils.formatINRShort(paise), expected, 'formatINRShort(' + paise + ')');
     }
+  });
+
+  t.test('UTIL-02 reportFilename handles single and multiple month selections', function () {
+    assert.equal(exportsApi.reportFilename('2025-12', 'pdf'), 'FinLens_Report_2025-12.pdf');
+    assert.equal(exportsApi.reportFilename(['2025-11'], 'pdf'), 'FinLens_Report_2025-11.pdf');
+    assert.equal(exportsApi.reportFilename(['2025-12', '2025-11'], 'pdf'), 'FinLens_Report_2025-11_to_2025-12.pdf');
+    assert.equal(exportsApi.reportFilename(['2025-12', '2025-11', '2025-10'], 'pdf'), 'FinLens_Report_2025-10_to_2025-12.pdf');
   });
 }

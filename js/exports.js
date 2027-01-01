@@ -13,8 +13,16 @@
 
   function err(code, message, extra) { return { ok: false, error: Object.assign({ code: code, message: message }, extra || {}) }; }
 
-  function reportFilename(monthKey, ext) {
-    return 'FinLens_Report_' + monthKey + '.' + ext;
+  function reportFilename(monthKeyOrKeys, ext) {
+    var raw = Array.isArray(monthKeyOrKeys) ? monthKeyOrKeys : [monthKeyOrKeys];
+    var seen = {}, unique = [];
+    raw.forEach(function (k) {
+      if (typeof k === 'string' && k && !seen[k]) { seen[k] = true; unique.push(k); }
+    });
+    if (!unique.length) return 'FinLens_Report_' + (typeof monthKeyOrKeys === 'string' ? monthKeyOrKeys : '') + '.' + ext;
+    if (unique.length === 1) return 'FinLens_Report_' + unique[0] + '.' + ext;
+    unique.sort();
+    return 'FinLens_Report_' + unique[0] + '_to_' + unique[unique.length - 1] + '.' + ext;
   }
 
   function txFilename(monthKeyOrKeys, ext) {

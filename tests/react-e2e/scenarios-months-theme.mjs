@@ -203,28 +203,26 @@ test('R15', 'PDF gating while pending; resolve all pending; download valid PDF; 
   assertIncludes(buf.slice(Math.max(0, buf.length - 64)).toString('latin1'), '%%EOF', 'PDF ends with %%EOF');
   assertMatch(await page.locator('[data-testid="toast-root"]').innerText(), /Report downloaded · \d+ pages/, 'PDF toast with page count');
 
-  // Multi-month chooser: both months ready; export Nov then Dec
+  // Multi-month: both months ready -> one combined PDF download (no chooser)
   await clickMonthOption(page, '2025-11');
   await closeMonthFilter(page);
   assert(!(await pdfBtn.isDisabled()), 'multi-month PDF button enabled');
-  await pdfBtn.click();
-  await waitModal(page, 'pdf-chooser');
-  assert(!(await page.locator('[data-testid="pdf-month-2025-12"]').isDisabled()), 'Dec PDF enabled after resolving');
-  assert(!(await page.locator('[data-testid="pdf-month-2025-11"]').isDisabled()), 'Nov PDF enabled');
-  const novDl = await exportOnce(page, () => page.click('[data-testid="pdf-month-2025-11"]'));
-  assertEq(novDl.suggestedFilename(), 'FinLens_Report_2025-11.pdf', 'November PDF filename');
-  const novAbs = await saveDownload(novDl, 'r15-report-2025-11.pdf');
-  assert(fileStartsWith(novAbs, '%PDF'), 'November PDF starts %PDF');
-  assertGreater(fs.statSync(novAbs).size, 20 * 1024, 'November PDF size > 20 KB');
-  await page.waitForFunction(() => !document.querySelector('[data-testid="pdf-chooser"]'), null, { timeout: 5000 });
-  assertIncludes(await page.locator('[data-testid="toast-root"]').innerText(), 'Report downloaded', 'multi-month PDF toast');
-
-  await pdfBtn.click();
-  await waitModal(page, 'pdf-chooser');
-  const decDl = await exportOnce(page, () => page.click('[data-testid="pdf-month-2025-12"]'));
-  assertEq(decDl.suggestedFilename(), 'FinLens_Report_2025-12.pdf', 'December chooser PDF filename');
-  const decAbs = await saveDownload(decDl, 'r15-report-2025-12-chooser.pdf');
-  assert(fileStartsWith(decAbs, '%PDF'), 'December chooser PDF starts %PDF');
+  assertIncludes(await pdfBtn.getAttribute('title'), 'Download combined PDF report for 2 months', 'combined PDF button title');
+  const multiDl = await exportOnce(page, () => pdfBtn.click());
+  assertEq(multiDl.suggestedFilename(), 'FinLens_Report_2025-11_to_2025-12.pdf', 'combined multi-month PDF filename');
+  const multiAbs = await saveDownload(multiDl, 'r15-report-2025-11_to_2025-12.pdf');
+  assert(fileStartsWith(multiAbs, '%PDF'), 'combined PDF starts with %PDF');
+  assertEq(await page.locator('[data-testid="pdf-chooser"]').count(), 0, 'no chooser when all selected months are ready');
+  const singleStat = fs.statSync(abs);
+  const multiStat = fs.statSync(multiAbs);
+  assert(multiStat.size > singleStat.size, `combined PDF is larger than a single month (${multiStat.size} vs ${singleStat.size})`);
+  const multiBuf = fs.readFileSync(multiAbs);
+  assertIncludes(multiBuf.slice(Math.max(0, multiBuf.length - 64)).toString('latin1'), '%%EOF', 'combined PDF ends with %%EOF');
+  const { PDFDocument } = require('pdf-lib');
+  const singleDoc = await PDFDocument.load(fs.readFileSync(abs));
+  const multiDoc = await PDFDocument.load(multiBuf);
+  assertGreater(multiDoc.getPageCount(), singleDoc.getPageCount(), 'combined PDF has more pages than one month');
+  assertMatch(await page.locator('[data-testid="toast-root"]').innerText(), /Reports downloaded · \d+ pages/, 'combined PDF toast with page count');
   assertEq(JSON.stringify((await getState(page)).settings.selectedMonths), JSON.stringify(['2025-12', '2025-11']), 'selection unchanged after exports');
 });
 

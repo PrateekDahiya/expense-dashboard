@@ -11,7 +11,7 @@ import {
   displayBucketName, formatDate, formatINR, formatINRShort, monthLabel, periodLabel, plural, selectionTitle,
   simplifyDescription, sourceLabel
 } from '../lib/format.js';
-import { exportCsv, exportExcel, exportPdfForMonth } from '../lib/download.js';
+import { exportCsv, exportExcel, exportPdfForMonth, exportPdfForMonths } from '../lib/download.js';
 import { navigateTo } from '../lib/hashRoute.js';
 import { categoryMapOf, defaultFilters, effectivePending, resetStoredFilters, setStoredFilters } from '../lib/txFilters.js';
 
@@ -123,6 +123,7 @@ export default function DashboardView() {
   const [expanded, setExpanded] = useState({});
   const [exportOpen, setExportOpen] = useState(false);
   const [pdfChooser, setPdfChooser] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [sampleConfirm, setSampleConfirm] = useState(false);
   const [sampleBusy, setSampleBusy] = useState(false);
   const exportRef = useRef(null);
@@ -190,14 +191,37 @@ export default function DashboardView() {
     setPdfChooser(false);
     showToast('Report downloaded · ' + res.pageCount + ' pages', 'success', 3600, 'main');
   }
+  async function downloadPdfMany(monthKeys) {
+    if (pdfBusy || !monthKeys || !monthKeys.length) return;
+    setPdfBusy(true);
+    const res = await exportPdfForMonths(state, monthKeys);
+    setPdfBusy(false);
+    if (!res.ok) { showToast((res.error && res.error.message) || 'The PDF report could not be generated.', 'error', 6000); return; }
+    setPdfChooser(false);
+    showToast((res.monthKeys.length === 1 ? 'Report downloaded' : 'Reports downloaded') + ' · ' + res.pageCount + ' pages', 'success', 3600, 'main');
+  }
   function onPdfClick() {
+    if (pdfBusy) return;
     if (!summary.isMulti) { downloadPdf(summary.primaryMonth); return; }
+    const ready = selectedMonths.filter((mk) => {
+      const info = months.find((m) => m.monthKey === mk);
+      return !info || !(info.pendingCount > 0);
+    });
+    if (ready.length === selectedMonths.length) { downloadPdfMany(selectedMonths); return; }
     setPdfChooser(true);
   }
+  const readySelectedMonths = selectedMonths.filter((mk) => {
+    const info = months.find((m) => m.monthKey === mk);
+    return !info || !(info.pendingCount > 0);
+  });
   const pdfDisabled = !summary.isMulti && summary.pendingCount > 0;
   const pdfTitle = !summary.isMulti && pdfDisabled
     ? 'Resolve ' + summary.pendingCount + ' pending item' + (summary.pendingCount === 1 ? '' : 's') + ' to unlock the report.'
-    : (summary.isMulti ? 'Choose a month to export a PDF report' : 'Download the PDF report for ' + monthLabel(summary.primaryMonth));
+    : (summary.isMulti
+      ? (readySelectedMonths.length === selectedMonths.length
+        ? 'Download combined PDF report for ' + selectedMonths.length + ' months'
+        : 'Choose a month or download all ready months as one PDF')
+      : 'Download the PDF report for ' + monthLabel(summary.primaryMonth));
 
   // Chart configs
   const chartMemo = useMemo(() => {
@@ -360,7 +384,7 @@ export default function DashboardView() {
             <Icon name={summary.pendingCount > 0 ? 'alert' : 'check'} size={14} />
             {summary.pendingCount > 0 ? summary.pendingCount + ' to confirm' : 'Ready for report'}
           </span>
-          <button type="button" className="btn primary" data-testid="download-pdf" disabled={pdfDisabled} title={pdfTitle} onClick={onPdfClick}>
+          <button type="button" className="btn primary" data-testid="download-pdf" disabled={pdfDisabled || pdfBusy} title={pdfTitle} onClick={onPdfClick}>
             <Icon name="file" size={16} /> Download PDF
           </button>
           <div className="export-wrap" ref={exportRef}>
@@ -561,7 +585,22 @@ export default function DashboardView() {
       {editingTxnId ? <EditCategoryModal txnId={editingTxnId} onClose={() => setEditingTxnId(null)} /> : null}
       {sampleConfirm ? <SampleConfirm busy={sampleBusy} state={state} onConfirm={loadSample} onClose={() => setSampleConfirm(false)} /> : null}
       {pdfChooser ? (
-        <Modal title="Choose a month for the PDF" subtitle="Reports are generated one month at a time. Months with pending items must be confirmed first." onClose={() => setPdfChooser(false)} testId="pdf-chooser" footer={<button type="button" className="btn secondary" onClick={() => setPdfChooser(false)}>Close</button>}>
+        <Modal
+          title="Choose a month for the PDF"
+          subtitle="Months with pending items must be confirmed first. You can download one month or combine all ready months into one PDF."
+          onClose={() => setPdfChooser(false)}
+          testId="pdf-chooser"
+          footer={
+            <>
+              {readySelectedMonths.length ? (
+                <button type="button" className="btn primary" data-testid="pdf-ready-all" disabled={pdfBusy} onClick={() => downloadPdfMany(readySelectedMonths)}>
+                  <Icon name="download" size={14} /> Download ready months ({readySelectedMonths.length})
+                </button>
+              ) : null}
+              <button type="button" className="btn secondary" onClick={() => setPdfChooser(false)}>Close</button>
+            </>
+          }
+        >
           <div className="drill-list">
             {selectedMonths.map((mk) => {
               const info = monthsInfo[mk] || { pendingCount: 0, txnCount: 0 };
@@ -572,7 +611,7 @@ export default function DashboardView() {
                     <div className="drill-item-desc"><strong>{monthLabel(mk)}</strong></div>
                     <div className="drill-item-meta"><span>{info.txnCount} transactions</span>{pending ? <span className="pill warn">{pending} to confirm</span> : <span className="pill good">Ready</span>}</div>
                   </div>
-                  <button type="button" className="btn primary sm" data-testid={'pdf-month-' + mk} disabled={pending > 0} title={pending ? 'Resolve pending items first' : 'Download PDF for ' + monthLabel(mk)} onClick={() => downloadPdf(mk)}>
+                  <button type="button" className="btn primary sm" data-testid={'pdf-month-' + mk} disabled={pending > 0 || pdfBusy} title={pending ? 'Resolve pending items first' : 'Download PDF for ' + monthLabel(mk)} onClick={() => downloadPdf(mk)}>
                     <Icon name="download" size={14} /> PDF
                   </button>
                 </div>

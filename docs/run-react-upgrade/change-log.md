@@ -93,4 +93,10 @@
 - UX-07: `CategoriesView` now has a search box (`category-search`) filtering cards by name/description/kind with result count, clear button and no-match state; `.category-toolbar`/`.category-search` styles; R06 verifies search/clear.
 - E2E 24/24 pass; UX issue list now has 2 remaining open items (UX-09 toast overlay, UX-10 mobile legend).
 
+## 2027-01-01 — Backlog U-07: combined multi-month PDF download
+- Added `pdf-lib` dependency and `exportPdfForMonths` in `src/lib/download.js`: builds each month with the unchanged core `buildPdfReport`, merges pages chronologically, downloads one `FinLens_Report_<oldest>_to_<newest>.pdf`.
+- `js/exports.js` `reportFilename` accepts month arrays (UTIL-02 tests added).
+- `DashboardView`: all-ready multi-month selection now downloads directly (no chooser); mixed pending opens chooser with per-month buttons + “Download ready months (N)”+ `pdfBusy` guard; titles/toasts updated.
+- R15 verifies combined PDF filename, `%PDF`, EOF, merged page count > single month and toast; R24 verifies mixed pending chooser “Download ready months”; core 122 pass, E2E 24/24 pass.
+
 (End of run log.)

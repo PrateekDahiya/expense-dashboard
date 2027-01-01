@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { PDFDocument } from 'pdf-lib';
 
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -48,6 +49,36 @@ export function exportPdfForMonth(state, monthKey) {
   if (!res.ok) return res;
   triggerDownload(new Blob([res.bytes], { type: 'application/pdf' }), res.filename);
   return { ok: true, filename: res.filename, pageCount: res.pageCount };
+}
+
+export async function exportPdfForMonths(state, monthSelection) {
+  const keys = Array.from(new Set(asSelection(monthSelection).filter((k) => typeof k === 'string' && k))).sort();
+  if (!keys.length) return { ok: false, error: { code: 'no_data', message: 'Select at least one month to export a PDF report.' } };
+  try {
+    const merged = await PDFDocument.create();
+    let pageCount = 0;
+    for (const monthKey of keys) {
+      const res = window.FinLens.exports.buildPdfReport({
+        state,
+        monthKey,
+        jsPDF: { jsPDF },
+        autoTable,
+        fonts: window.FinLensFonts,
+        generatedAt: new Date().toISOString()
+      });
+      if (!res.ok) return res;
+      const src = await PDFDocument.load(res.bytes);
+      const pages = await merged.copyPages(src, src.getPageIndices());
+      pages.forEach((page) => merged.addPage(page));
+      pageCount += pages.length;
+    }
+    const bytes = await merged.save();
+    const filename = window.FinLens.exports.reportFilename(keys, 'pdf');
+    triggerDownload(new Blob([bytes], { type: 'application/pdf' }), filename);
+    return { ok: true, filename, pageCount, monthKeys: keys };
+  } catch (e) {
+    return { ok: false, error: { code: 'pdf_merge_failed', message: 'The PDF reports could not be combined: ' + (e && e.message || e) } };
+  }
 }
 
 export function exportBackup(state) {

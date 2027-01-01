@@ -16,13 +16,13 @@ Everything runs on your computer: a React UI served by a local Node.js server wi
 - **Categories & rules** — built-in categories, custom categories, remembered categorization rules, rule CRUD and apply-now behavior.
 - **Simplified narration display** — readable names (for example `UPI/DR/412021/ZOMATO` → `Zomato`) with channel/type metadata and an **Original narration** modal/copy action. Stored data, categorization input, reconciliation and PDF narrations remain original; CSV/Excel exports add `Simplified Name` and `Channel` columns.
 - **Reports** — month-over-month comparison, income vs expenses, net cash flow, rent/tiffin trends and category spending by month; clickable charts open transaction details.
-- **PDF report** — formal per-month PDF with pending-item gating; multi-month selections export one month at a time.
+- **PDF report** — formal monthly PDF with pending-item gating. Multi-month selections with all months ready download as one combined PDF (`FinLens_Report_<oldest>_to_<newest>.pdf`); with mixed pending items the chooser allows one month at a time or combining all ready months.
 - **Themes & layout** — light/dark/system theme applied to the app, sidebar, charts and AG Grid; theme-aware sidebar; desktop expanded or compact icon rail; mobile labelled drawer; hash-based tab routing that survives refresh.
 - **Backup & restore** — JSON backup export/import and CLEAR-gated full reset. Backups are not encrypted and contain all transactions, so keep them private.
 
 ## Tech stack
 
-- **Frontend:** React 18, Vite, AG Grid Community 34 (`ag-grid-react`), Chart.js, lucide-react, jsPDF + autoTable, SheetJS (`xlsx`), `pdfjs-dist`.
+- **Frontend:** React 18, Vite, AG Grid Community 34 (`ag-grid-react`), Chart.js, lucide-react, jsPDF + autoTable, `pdf-lib` (multi-month PDF merge), SheetJS (`xlsx`), `pdfjs-dist`.
 - **Core logic:** tested UMD modules under `js/**` (parsing, categorization, reconciliation, finance, exports, storage validation, demo data, description simplification).
 - **Backend:** Node.js ESM HTTP server (`server/`), MySQL 8 normalized schema via `mysql2`, local-only `/api/state` API.
 - **Tests:** custom Node test runner (`tests/unit`, `tests/server`) and Playwright-core browser tests (`tests/react-e2e`) against a real Node server and MySQL.
@@ -76,12 +76,12 @@ If `mysqld` is not auto-detected, set `FINLENS_MYSQLD` or `FINLENS_MYSQL_BASEDIR
 | `npm run db:init` | Initialize managed MySQL instance, databases, app user and schema |
 | `npm run db:start` / `db:stop` / `db:status` | Manage/inspect the local managed MySQL instance |
 | `npm run db:reset -- --yes` | Destructively reset the managed MySQL instance and databases |
-| `npm test` | Core unit/integration/export tests (121 tests) |
+| `npm test` | Core unit/integration/export tests (122 tests) |
 | `npm run test:db` | MySQL backend tests against `finlens_test` (26 tests) |
 | `npm run test:e2e` | Build UI, then run React browser E2E against `finlens_e2e` (24 scenarios) |
 | `npm run test:all` | Fresh build + core + DB + React E2E |
 
-Tests reset only the test databases (`finlens_test` and `finlens_e2e`); the runtime `finlens` database is not touched. Browser E2E uses system Chrome/Edge and requires the MySQL managed instance to be available. Latest recorded result: **171 passed, 0 failed** (121 core + 26 DB + 24 E2E).
+Tests reset only the test databases (`finlens_test` and `finlens_e2e`); the runtime `finlens` database is not touched. Browser E2E uses system Chrome/Edge and requires the MySQL managed instance to be available. Latest recorded result: **172 passed, 0 failed** (122 core + 26 DB + 24 E2E).
 
 ## Configuration
 

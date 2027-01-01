@@ -9,21 +9,21 @@ Use this file to queue changes or bugs **without interrupting the agent**. Add i
 <!--
 Add new items below. Suggested format (freeform is fine too):
 
-- [ ] [U-07] Page / area — what happens now → what should happen instead.
+- [ ] [U-09] Page / area — what happens now → what should happen instead.
       Optional: steps to reproduce, expected result, screenshot filename.
 
 Please don't delete the headings; just add bullets under Open.
 -->
 
-_currently i can only download the pdf per month , allow to download for mulltiple months as well._
-
-i don't like the ui, take reference from othere finance platforms.
+_No open items yet._
 
 ## In progress
 
-_None._
+- [ ] [U-08] i don't like the ui, take reference from othere finance platforms.
 
 ## Done
+
+- [x] [U-07] PDF could only be downloaded per month → multi-month selection with all months ready now downloads one combined PDF (`FinLens_Report_2025-11_to_2025-12.pdf`) by merging per-month reports with `pdf-lib`; mixed pending selection still opens the chooser with per-month buttons plus “Download ready months (N)” which combines ready months; single-month gating unchanged. Core `reportFilename` supports arrays; UTIL-02 and R15/R24 cover combined/mixed flows.
 
 - [x] [U-06] Toast messages appeared for every small action (theme, sidebar compact, etc.) → default now shows only **main** notifications (imports, exports/downloads, backup/restore, clear/delete statement, sample load, data-changing rules/delete warnings) plus all errors. Minor confirmations (theme, compact/expand, date order, rule toggle, category add/update, narration copy, etc.) are silent. Configurable for testing via `?toasts=all` / `?toasts=off` query param or `window.FINLENS_TOAST_MODE='all'|'important'|'off'` (default `important`); documented in README and `src/lib/CONTEXT.md`.
 - [x] [U-05] Chart axis markers showed L/Cr for thousands (e.g. ₹94.3L for ₹94.3k) → fixed `formatINRShort` in `js/utils.js` to use k for thousands, L for lakhs, Cr for crores (paise thresholds/divisors correct); applies to Dashboard + Reports chart axes. Added `tests/unit/format.test.mjs` (UTIL-01) and R01 chart-axis assertions.

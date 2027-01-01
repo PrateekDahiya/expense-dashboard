@@ -19,6 +19,7 @@ Every defect found during the React migration and 7-item upgrade is logged here 
 | I-13 | Medium | Dashboard layout | User disliked the always-visible large Reconciled block at the top of the dashboard (equation + per-month chips) | Closed | User backlog item U-01 | Replaced with compact `Reconciled` hero chip (`recon-chip`, tooltip carries equation/per-month status); full banner renders only for mismatch/unavailable/duplicates/integrity warnings; R01/R02/R09/R10/R14 assert chip + no banner when clean; E2E 24/24 pass |
 | I-14 | High | Charts / formatting | Chart axis labels showed L/Cr for thousands (e.g. ₹94.3L for ₹94.3k) on Dashboard and Reports | Closed | User backlog item U-05 | `formatINRShort` in `js/utils.js` fixed to use k/L/Cr with correct paise thresholds/divisors; added `tests/unit/format.test.mjs` (UTIL-01) + R01 axis tick assertions; core 121/121 pass |
 | I-15 | Low | Notifications | Toast messages appeared for every minor action (theme, sidebar compact/expand, rule toggles, etc.) | Closed | User backlog item U-06 | Added `src/lib/toastConfig.js`: default `important` shows errors + main actions only; minor confirmations silent; override with `?toasts=all|off` or `window.FINLENS_TOAST_MODE`. R17/R18 assert default silence and `?toasts=all`; README documented |
+| I-16 | Medium | PDF export | Multi-month selection only allowed downloading one month at a time | Closed | User backlog item U-07 | Added `exportPdfForMonths` (merge unchanged per-month reports via `pdf-lib`), combined filename support in `reportFilename`, direct combined download when all ready, mixed-pending chooser retains per-month buttons + “Download ready months (N)”; UTIL-02/R15/R24 verify |
 
 ## Details
 
@@ -43,4 +44,4 @@ Every defect found during the React migration and 7-item upgrade is logged here 
 The first I-10 fix was prepared while the user paused the work and was reverted at their request; only that tooltip code/test existed at the time (no fixes for I-11/I-12 existed yet). After the user asked to continue with the issues, the tooltip fix was re-applied and I-11/I-12 were implemented and verified.
 
 ## Final status
-React migration / 7 requested changes: complete. All issues I-01…I-15 are **Closed** with retest evidence. Final suites: core 121/121, DB 26/26, React E2E 24/24 (171 passed, 0 failed).
+React migration / 7 requested changes: complete. All issues I-01…I-16 are **Closed** with retest evidence. Final suites: core 122/122, DB 26/26, React E2E 24/24 (172 passed, 0 failed).

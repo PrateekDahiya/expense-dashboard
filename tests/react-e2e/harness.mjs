@@ -129,6 +129,17 @@ async function pageClick(page, selector) {
   await page.click(selector);
 }
 
+export async function assertReconciled(page, expectedDetail, prefix) {
+  await page.waitForSelector('[data-testid="recon-chip"]', { timeout: 6000 });
+  const chip = page.locator('[data-testid="recon-chip"]');
+  assert(await chip.isVisible(), `${prefix}: reconciled status chip visible`);
+  assertIncludes(await chip.innerText(), 'Reconciled', `${prefix}: chip says Reconciled`);
+  assertEq(await page.locator('[data-testid="recon-banner"]').count(), 0, `${prefix}: no persistent reconciled banner`);
+  if (expectedDetail) {
+    assertIncludes(await chip.getAttribute('title'), expectedDetail, `${prefix}: chip tooltip equation`);
+  }
+}
+
 export async function readStats(page) {
   return page.locator('.stat-grid .stat-card').evaluateAll((cards) => cards.map((c) => ({
     label: (c.querySelector('.stat-label') && c.querySelector('.stat-label').textContent || '').trim(),

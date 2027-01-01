@@ -1,6 +1,6 @@
 /* React E2E scenarios R09–R13: uploads, metadata, failing files, password PDF, duplicate override */
 import {
-  test, openApp, loadSample, assertStats, waitDashboardReady, waitGrid, getState, waitState, navTo,
+  test, openApp, loadSample, assertStats, assertReconciled, waitDashboardReady, waitGrid, getState, waitState, navTo,
   uploadSelected, saveDownload, DEC_STATS, JAN_STATS, FEB_STATS, MAR_STATS, APR_STATS,
   assert, assertEq, assertIncludes, assertTextIncludes, assertNotIncludes, assertGreater, assertMatch
 } from './harness.mjs';
@@ -70,8 +70,8 @@ test('R09', 'Upload CSV via file input: preview, metadata edit, import, January 
   assertEq((await page.locator('[data-testid="dash-month-title"]').innerText()).trim(), 'January 2026', 'Jan title');
   assertEq((await page.locator('[data-testid="month-filter-btn"] .month-trigger-label').innerText()).trim(), 'January 2026', 'month trigger Jan');
   await assertStats(page, JAN_STATS, 'Jan 2026');
-  assert(await page.locator('[data-testid="recon-banner"]').evaluate((el) => el.classList.contains('is-reconciled')), 'Jan reconciled');
-  assertIncludes(await page.locator('[data-testid="recon-detail"]').innerText(), 'Opening ₹50,000.00 + Credits ₹97,850.00 − Debits ₹32,350.00 = ₹1,15,500.00', 'Jan recon equation');
+  await assertReconciled(page, '= ₹1,15,500.00', 'Jan 2026');
+  assertIncludes(await page.locator('[data-testid="recon-chip"]').getAttribute('title'), 'Opening ₹50,000.00 + Credits ₹97,850.00', 'Jan recon chip equation');
   assertEq(await page.locator('.pending-item').count(), 2, 'Jan 2 pending');
   assertEq((await page.locator('[data-testid="nav-pending-badge"]').innerText()).trim(), '2', 'nav badge 2');
   assertIncludes(await page.locator('.hero-meta').innerText(), 'Test Savings ••••9012', 'edited account label on dashboard');
@@ -117,7 +117,7 @@ test('R10', 'Upload XLSX and text PDF fixtures: preview metadata, import, dashbo
   await page.click('[data-testid="pv-import"]');
   await waitDashboardMonth(page, 'February 2026');
   await assertStats(page, FEB_STATS, 'Feb 2026');
-  assertEq((await page.locator('[data-testid="recon-title"]').innerText()).trim(), 'Reconciled', 'Feb reconciled');
+  await assertReconciled(page, null, 'Feb 2026');
   assertEq(await page.locator('.pending-item').count(), 1, 'Feb pending 1');
   let st = await getState(page);
   assertEq(st.statements.length, 1, 'one xlsx statement');
@@ -144,7 +144,7 @@ test('R10', 'Upload XLSX and text PDF fixtures: preview metadata, import, dashbo
   await page.click('[data-testid="pv-import"]');
   await waitDashboardMonth(page, 'March 2026');
   await assertStats(page, MAR_STATS, 'Mar 2026');
-  assertEq((await page.locator('[data-testid="recon-title"]').innerText()).trim(), 'Reconciled', 'Mar reconciled');
+  await assertReconciled(page, null, 'Mar 2026');
   assertEq(await page.locator('.pending-item').count(), 1, 'Mar pending 1');
   st = await getState(page);
   assertEq(st.statements.length, 2, 'two statements stored');
@@ -296,7 +296,7 @@ test('R12', 'Password-protected PDF: prompt, validation, wrong/correct retries, 
   await page.click('[data-testid="pv-import"]');
   await waitDashboardMonth(page, 'April 2026');
   await assertStats(page, APR_STATS, 'Apr 2026');
-  assertEq((await page.locator('[data-testid="recon-title"]').innerText()).trim(), 'Reconciled', 'April reconciled');
+  await assertReconciled(page, null, 'Apr 2026');
   assertEq(await page.locator('.pending-item').count(), 0, 'April no pending');
   assertIncludes(await page.locator('[data-testid="toast-root"]').innerText(), 'Imported 4 transactions', 'April import toast');
   const st = await getState(page);

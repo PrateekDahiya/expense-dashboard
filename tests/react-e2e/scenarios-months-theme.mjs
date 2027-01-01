@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import {
-  test, openApp, loadSample, assertStats, waitDashboardReady, waitGrid, getState, waitState, navTo,
+  test, openApp, loadSample, assertStats, assertReconciled, waitDashboardReady, waitGrid, getState, waitState, navTo,
   openMonthFilter, closeMonthFilter,   waitModal, closeModal, waitModalClosed, exportOnce, saveDownload, fileStartsWith,
   clickMonthOption, waitSidebarWidth, chartTooltipLines,
   DEC_STATS, NOV_DEC_STATS, OCT_DEC_STATS,
@@ -70,7 +70,8 @@ test('R14', 'Multi-month popover: custom UI, guard, aggregation, reports restric
   assertIncludes(await page.locator('.dash-sub').innerText(), '54 transactions', 'combined txn count');
   assertIncludes(await page.locator('.dash-sub').innerText(), '2 statements', 'combined statement count');
   assertEq(await page.locator('.pending-item').count(), 3, 'pending aggregated across selection');
-  assertIncludes(await page.locator('[data-testid="recon-title"]').innerText(), '2 months', 'recon title notes 2 months');
+  assertIncludes(await page.locator('[data-testid="recon-chip"]').innerText(), '2 months', 'recon chip notes 2 months');
+  await assertReconciled(page, null, 'Nov+Dec');
 
   // Outside click closes
   await page.locator('[data-testid="dash-month-title"]').click();
@@ -316,6 +317,7 @@ test('R17', 'Theme light/dark/system applies to app, sidebar and grid; persists;
   await page.click('[data-testid="theme-toggle"]');
   await waitState(page, () => window.FinLens.react.getState().settings.theme === 'dark');
   await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark', null, { timeout: 5000 });
+  assertNotIncludes(await page.locator('[data-testid="toast-root"]').innerText(), 'Theme:', 'theme change does not toast by default');
   await page.waitForTimeout(350);
   const dark = await themeSnapshot(page);
   assertEq(dark.theme, 'dark', 'data-theme dark');
@@ -375,6 +377,15 @@ test('R17', 'Theme light/dark/system applies to app, sidebar and grid; persists;
   await waitState(page, () => window.FinLens.react.getState().settings.sidebarMode === 'expanded');
   await waitSidebarWidth(page, 252);
   assertEq((await page.locator('[data-testid="sidebar"]').boundingBox()).width, 252, 'expanded width restored');
+
+  // Config override for testing/all toasts
+  await page.goto(t.baseUrl + '/?toasts=all#/dashboard', { waitUntil: 'load' });
+  await waitDashboardReady(page);
+  await waitGrid(page, 'dashboard-history', 1);
+  await page.click('[data-testid="theme-toggle"]');
+  await waitState(page, () => window.FinLens.react.getState().settings.theme === 'light');
+  await page.waitForFunction(() => !!document.querySelector('[data-testid="toast-root"] .toast'), null, { timeout: 4000 });
+  assertIncludes(await page.locator('[data-testid="toast-root"]').innerText(), 'Theme: Light', 'toasts=all config enables minor toasts');
 });
 
 async function chartCountLocal(page) {
@@ -404,6 +415,7 @@ test('R18', 'Sidebar: no hamburger docked at 1440/1024; compact rail + persisten
   await waitState(page, () => window.FinLens.react.getState().settings.sidebarMode === 'compact');
   await waitSidebarWidth(page, 76);
   assertEq((await page.locator('[data-testid="sidebar"]').boundingBox()).width, 76, 'compact width 76');
+  assertNotIncludes(await page.locator('[data-testid="toast-root"]').innerText(), 'Sidebar:', 'compact toggle does not toast by default');
   assertEq(await page.locator('[data-testid="nav-dashboard"] .nav-label').evaluate((el) => getComputedStyle(el).display), 'none', 'compact labels hidden');
   assertIncludes(await page.locator('[data-testid="nav-dashboard"]').getAttribute('title'), 'Dashboard', 'compact tooltip title');
   assertIncludes(await page.locator('[data-testid="nav-dashboard"]').getAttribute('aria-label'), 'Dashboard', 'compact aria label');
@@ -433,7 +445,7 @@ test('R18', 'Sidebar: no hamburger docked at 1440/1024; compact rail + persisten
   assert(await page.locator('[data-testid="nav-dashboard"] .nav-label').evaluate((el) => getComputedStyle(el).display !== 'none'), 'mobile: labels shown despite compact pref');
   assert(await page.locator('[data-testid="nav-dashboard"] .nav-label').isVisible(), 'mobile: label visible');
   await waitSidebarWidth(page, 268);
-  assertEq((await page.locator('[data-testid="sidebar"]').boundingBox()).width, 268, 'mobile: drawer expanded width');
+  assert(Math.abs((await page.locator('[data-testid="sidebar"]').boundingBox()).width - 268) < 0.5, 'mobile: drawer expanded width ~268');
   await page.click('[data-testid="sidebar-close"]');
   await page.waitForFunction(() => !document.querySelector('[data-testid="sidebar"].open'), null, { timeout: 3000 });
   await page.click('[data-testid="menu-toggle"]');

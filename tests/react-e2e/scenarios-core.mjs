@@ -1,6 +1,6 @@
 /* React E2E scenarios R01–R07: onboarding, dashboard, charts, pending edits, custom categories, rules */
 import {
-  test, openApp, loadSample, assertStats, chartCount, waitDashboardReady, waitGrid, clickChart, chartTooltipLines,
+  test, openApp, loadSample, assertStats, assertReconciled, chartCount, waitDashboardReady, waitGrid, clickChart, chartTooltipLines,
   waitModal, modalTitle, closeModal, waitModalClosed, getState, waitState, navTo, centerRow, actionButton,
   DEC_STATS, OCT_STATS,
   assert, assertEq, assertIncludes, assertTextIncludes, assertNotIncludes, assertGreater
@@ -37,8 +37,18 @@ test('R01', 'First load: onboarding, load sample, populated React dashboard, cha
   assertEq(stats, 8, 'dashboard: 8 stat cards');
   assertEq(await page.locator('.chart-grid canvas').count(), 5, 'dashboard: 5 chart canvases');
   assertEq(await chartCount(page), 5, 'dashboard: 5 Chart.js instances');
+  const axisTickLabels = await page.evaluate(() => {
+    const chart = Chart.getChart(document.querySelector('[data-testid="chart-income-expense"]'));
+    return (chart.scales.y.ticks || []).map((tick) => String(tick.label || ''));
+  });
+  assert(axisTickLabels.includes('₹10k') && axisTickLabels.includes('₹90k'), `chart axis uses k for thousands (got ${JSON.stringify(axisTickLabels)})`);
+  assert(!axisTickLabels.some((l) => l.endsWith('Cr')), `₹94k-scale chart axis does not show Cr (got ${JSON.stringify(axisTickLabels)})`);
+  assert(axisTickLabels.filter((l) => l.endsWith('L')).every((l) => l === '₹1L'), `L only appears at the ₹1L tick, not on smaller values (got ${JSON.stringify(axisTickLabels)})`);
   assertEq(await page.locator('.pending-item').count(), 3, 'dashboard: 3 pending items');
-  assertEq((await page.locator('[data-testid="recon-title"]').innerText()).trim(), 'Reconciled', 'dashboard: reconciled');
+  await assertReconciled(page, null, 'dashboard');
+  await page.locator('[data-testid="stat-opening"]').hover();
+  await page.waitForTimeout(250);
+  assert(await page.locator('[data-testid="stat-opening"]').evaluate((el) => getComputedStyle(el).transform !== 'none'), 'stat cards have a visible hover lift effect');
   assertIncludes(await page.locator('[data-testid="ready-chip"]').innerText(), '3 to confirm', 'dashboard: ready chip');
   assertEq((await page.locator('[data-testid="dash-month-title"]').innerText()).trim(), 'December 2025', 'dashboard month title');
   assertEq((await page.locator('[data-testid="month-filter-btn"] .month-trigger-label').innerText()).trim(), 'December 2025', 'month trigger label');
@@ -69,8 +79,7 @@ test('R02', 'December 2025 reconciliation, stat values, pending panel and sample
   const page = t.page;
   await loadSample(t);
   await assertStats(page, DEC_STATS, 'Dec 2025');
-  assert(await page.locator('[data-testid="recon-banner"]').evaluate((el) => el.classList.contains('is-reconciled')), 'recon banner class reconciled');
-  assertIncludes(await page.locator('[data-testid="recon-detail"]').innerText(), 'Opening ₹1,56,256.00 + Credits ₹97,889.00 − Debits ₹45,045.00 = ₹2,09,100.00', 'recon equation');
+  await assertReconciled(page, 'Opening ₹1,56,256.00 + Credits ₹97,889.00 − Debits ₹45,045.00 = ₹2,09,100.00', 'Dec 2025');
   assertEq(await page.locator('[data-testid="recon-diff"]').count(), 0, 'no mismatch difference when reconciled');
   const strip = await page.locator('[data-testid="stat-strip"]').innerText();
   assertIncludes(strip, 'Net spending', 'net spending label');

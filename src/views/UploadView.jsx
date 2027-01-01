@@ -217,7 +217,7 @@ export default function UploadView() {
     const pending = categorized.filter((t) => t.status !== 'categorized').length;
     resetAll();
     resetStoredFilters('transactions'); resetStoredFilters('dashboard-history');
-    showToast('Imported ' + categorized.length + ' transactions' + (pending ? ' · ' + pending + ' to confirm' : ''), pending ? 'info' : 'success', 4200);
+    showToast('Imported ' + categorized.length + ' transactions' + (pending ? ' · ' + pending + ' to confirm' : ''), pending ? 'info' : 'success', 4200, 'main');
     navigateTo('dashboard');
     if (pending) window.setTimeout(() => { const el = document.getElementById('pending-panel'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
   }

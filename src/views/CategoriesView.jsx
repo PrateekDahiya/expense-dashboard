@@ -147,7 +147,7 @@ function RuleModal({ existing, onClose }) {
     });
     setBusy(false);
     if (!res.ok) { setError(res.error || 'Could not save the rule.'); return; }
-    showToast((existing ? 'Rule updated' : 'Rule saved') + (applied ? ' · ' + applied + ' pending updated' : ''), 'success');
+    showToast((existing ? 'Rule updated' : 'Rule saved') + (applied ? ' · ' + applied + ' pending updated' : ''), 'success', undefined, applied ? 'main' : 'minor');
     onClose();
   }
 
@@ -245,7 +245,7 @@ export default function CategoriesView() {
     setBusy(false);
     if (!res.ok) return;
     setDeletingCat(null);
-    showToast('Category deleted' + (usedRows.length ? ' · ' + usedRows.length + ' to review' : ''), usedRows.length ? 'info' : 'success');
+    showToast('Category deleted' + (usedRows.length ? ' · ' + usedRows.length + ' to review' : ''), usedRows.length ? 'info' : 'success', undefined, usedRows.length ? 'main' : 'minor');
   }
 
   async function confirmDeleteRule() {

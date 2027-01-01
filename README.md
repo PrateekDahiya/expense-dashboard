@@ -10,7 +10,7 @@ Everything runs on your computer: a React UI served by a local Node.js server wi
 
 - **Statement import** — drag-and-drop PDF, CSV, XLS/XLSX; preview rows, edit metadata/balances, review duplicate matches and choose exactly what to import. Password-protected PDFs are unlocked in-browser and the password is never saved.
 - **Exact financial logic** — integer paise arithmetic, preservation of raw narrations, duplicate detection, and reconciliation (`opening + credits - debits = closing`). Ambiguous transfers wait for you instead of being auto-guessed.
-- **Dashboard** — monthly or multi-month stats, reconciliation banner, pending confirmations, income/refund breakdown, Rent/Tiffin spotlights, Other Expenses breakdown, recent transactions and complete history.
+- **Dashboard** — monthly or multi-month stats, compact reconciled-status chip (detailed banner appears only for mismatches/unavailable balances/warnings), pending confirmations, income/refund breakdown, Rent/Tiffin spotlights, Other Expenses breakdown, recent transactions and complete history.
 - **Multi-select month filter** — custom popover with transaction counts, pending pills, Select all / Latest only and a last-month guard. Dashboard, Transactions and Categories aggregate the selected months; Reports restrict to them; CSV/Excel combine them; PDF export opens a month chooser.
 - **AG Grid transaction tables** — search/category/direction/status/date filters stay above the grid; sorting, column filters, pagination, page size, column resize/reorder and pinned actions live in AG Grid. Used on Transactions and Dashboard history.
 - **Categories & rules** — built-in categories, custom categories, remembered categorization rules, rule CRUD and apply-now behavior.
@@ -76,12 +76,12 @@ If `mysqld` is not auto-detected, set `FINLENS_MYSQLD` or `FINLENS_MYSQL_BASEDIR
 | `npm run db:init` | Initialize managed MySQL instance, databases, app user and schema |
 | `npm run db:start` / `db:stop` / `db:status` | Manage/inspect the local managed MySQL instance |
 | `npm run db:reset -- --yes` | Destructively reset the managed MySQL instance and databases |
-| `npm test` | Core unit/integration/export tests (120 tests) |
+| `npm test` | Core unit/integration/export tests (121 tests) |
 | `npm run test:db` | MySQL backend tests against `finlens_test` (26 tests) |
 | `npm run test:e2e` | Build UI, then run React browser E2E against `finlens_e2e` (24 scenarios) |
 | `npm run test:all` | Fresh build + core + DB + React E2E |
 
-Tests reset only the test databases (`finlens_test` and `finlens_e2e`); the runtime `finlens` database is not touched. Browser E2E uses system Chrome/Edge and requires the MySQL managed instance to be available. Latest recorded result: **170 passed, 0 failed** (120 core + 26 DB + 24 E2E).
+Tests reset only the test databases (`finlens_test` and `finlens_e2e`); the runtime `finlens` database is not touched. Browser E2E uses system Chrome/Edge and requires the MySQL managed instance to be available. Latest recorded result: **171 passed, 0 failed** (121 core + 26 DB + 24 E2E).
 
 ## Configuration
 
@@ -96,6 +96,12 @@ Copy `server/.env.example` to `server/.env` for local overrides (never commit `s
 | `FINLENS_HTTP_HOST` / `FINLENS_HTTP_PORT` | `127.0.0.1` / `4173` | Web server bind address/port |
 | `FINLENS_MYSQL_PORT` | `3307` | Managed MySQL instance port |
 | `FINLENS_MYSQLD` / `FINLENS_MYSQL_BASEDIR` | auto-detected | Managed `mysqld` path/base directory |
+
+### Toast notifications
+
+The default mode shows only **important** notifications (imports, exports/PDF downloads, backup/restore, clear/delete statement, sample load, data-changing rules/delete warnings, and all errors). Minor confirmations such as theme changes, sidebar compact/expand, date-order changes, rule toggles and narration copy are silent.
+
+For debugging or tests, override the mode with a query parameter (`/?toasts=all` or `/?toasts=off`) or set `window.FINLENS_TOAST_MODE = 'all' | 'important' | 'off'` before the app loads. Default is `important`.
 
 ## How it works
 
@@ -163,6 +169,7 @@ Add changes or bugs you find to [`BACKLOG.md`](BACKLOG.md) under **Open**; the a
 - [Important decisions](docs/run-react-upgrade/decisions.md)
 - [Issue log](docs/run-react-upgrade/issue-log.md)
 - [Test plan](docs/run-react-upgrade/test-plan.md) and [test results](docs/run-react-upgrade/test-results.md)
+- [UX review and issue list](docs/ux-review/README.md)
 - [Documentation index](docs/README.md)
 
 ## Issue tracking

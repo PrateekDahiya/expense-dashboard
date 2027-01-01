@@ -45,7 +45,7 @@ export default function SettingsView() {
 
   function exportBackup() {
     downloadBackup(state);
-    showToast('Backup downloaded · keep it private', 'success', 3600);
+    showToast('Backup downloaded · keep it private', 'success', 3600, 'main');
   }
 
   async function onBackupFile(e) {
@@ -72,7 +72,7 @@ export default function SettingsView() {
     if (!res.ok) return;
     resetStoredFilters('transactions'); resetStoredFilters('dashboard-history');
     setImportState(null);
-    showToast('Backup restored · ' + st.statements.length + ' statement' + (st.statements.length === 1 ? '' : 's'), 'success');
+    showToast('Backup restored · ' + st.statements.length + ' statement' + (st.statements.length === 1 ? '' : 's'), 'success', undefined, 'main');
     navigateTo('dashboard');
   }
 
@@ -84,7 +84,7 @@ export default function SettingsView() {
     if (!res.ok) return;
     resetStoredFilters('transactions'); resetStoredFilters('dashboard-history');
     setDeleting(null);
-    showToast('Statement deleted', 'success');
+    showToast('Statement deleted', 'success', undefined, 'main');
   }
 
   async function confirmClear() {
@@ -102,7 +102,7 @@ export default function SettingsView() {
     if (!res.ok) return;
     resetStoredFilters('transactions'); resetStoredFilters('dashboard-history');
     setClearOpen(false); setClearText('');
-    showToast('All data cleared', 'success');
+    showToast('All data cleared', 'success', undefined, 'main');
     navigateTo('dashboard');
   }
 

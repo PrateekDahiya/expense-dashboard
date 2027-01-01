@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { loadServerState, saveServerState } from './api.js';
 import { Icon } from './icons.jsx';
+import { toastAllowed } from './lib/toastConfig.js';
 
 const AppContext = createContext(null);
 
@@ -43,7 +44,8 @@ export function AppProvider({ children }) {
 
   const removeToast = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), []);
 
-  const showToast = useCallback((message, type = 'info', duration) => {
+  const showToast = useCallback((message, type = 'info', duration, priority = 'minor') => {
+    if (!toastAllowed(priority, type)) return;
     const id = ++toastCounter;
     setToasts((list) => [...list.slice(-3), { id, message, type }]);
     const ms = typeof duration === 'number' ? duration : type === 'error' ? 6000 : 3600;

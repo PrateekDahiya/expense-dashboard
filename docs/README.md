@@ -15,6 +15,7 @@ Start with the project [README](../README.md) for setup, features, architecture,
 | [run-react-upgrade/change-log.md](run-react-upgrade/change-log.md) | Chronological work log for the React migration run |
 | [run-react-upgrade/plan.md](run-react-upgrade/plan.md) | Migration plan, architecture and phases |
 | [run-react-upgrade/README.md](run-react-upgrade/README.md) | Index for the current upgrade-run docs |
+| [ux-review/README.md](ux-review/README.md) | Separate UX review: checklist/findings and the actionable UX issue list (`UX-01` …) |
 | [images/dashboard-light.png](images/dashboard-light.png) | Dashboard screenshot used in the root README |
 
 ## Historical documentation (kept for project history)

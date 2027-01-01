@@ -61,4 +61,19 @@
 - Added harness helper `chartTooltipLines` and regression assertions in R02 (single-month tooltip, fill widths/percentages, ≥12px gap) and R14 (multi-month tooltip).
 - Verification: `npm run test:e2e` 24/24 passed; final `npm run test:all` (see test-results) 170/170 passed. Issue log I-01…I-12 all closed.
 
+## 2027-01-01 — Backlog item U-01: persistent Reconciled banner
+- User added backlog item disliking the always-visible large Reconciled block at the top of the Dashboard.
+- `src/views/DashboardView.jsx`: added `reconEquation`/`reconChipTooltip`; replaced the reconciled-state banner with a compact green `Reconciled` chip in the hero meta row whose tooltip carries the equation and per-month statuses. `ReconBanner` now renders only for mismatch/unavailable or when duplicate/integrity warnings exist. Added `.chip.good` style.
+- Updated React E2E assertions (helper `assertReconciled`) across R01/R02/R09/R10/R14 to expect the chip and no persistent banner; E2E 24/24 pass. BACKLOG item moved to Done.
+
+## 2027-01-01 — Backlog U-02/U-03/U-04: hover polish, themed scrollbars, UX review
+- **U-02 hover effects:** added subtle lift + border/shadow transitions to stat/chart/spotlight/category/step/KPI/builtin/settings cards and upload notes; `.card` gets hover border/shadow; pending/drill items get hover backgrounds. Added R01 hover-lift assertion.
+- **U-03 themed scrollbars:** added thin theme-token scrollbars globally (`*`, webkit pseudo-elements) and targeted AG Grid horizontal/vertical scroll viewports (8px, rounded, hover accent) so light/dark themes apply.
+- **U-04 UX review:** captured desktop light/dark/compact + mobile screenshots of all six views, filter popup, month popover and edit modal; ran overflow/clipped-text/button-size diagnostics. Created separate `docs/ux-review/` with `README.md`, `CONTEXT.md`, `review.md` and `issues.md` (10 open UX findings UX-01…UX-10). No page overflow or console errors found; functional E2E remains 24/24.
+- README/docs updated with UX review links; BACKLOG updated.
+
+## 2027-01-01 — Backlog U-05/U-06: chart axis units + toast verbosity
+- **U-05 chart markers:** fixed `formatINRShort` in `js/utils.js` so paise values format as k (<1L), L (<1Cr), Cr (≥1Cr) with correct thresholds/divisors (previously ₹94.3k displayed as ₹94.3L). Applies to Dashboard and Reports axes. Added `tests/unit/format.test.mjs` and R01 axis tick assertions.
+- **U-06 toast spam:** added `src/lib/toastConfig.js` (`important` default / `all` / `off`; override by `?toasts=` or `window.FINLENS_TOAST_MODE`). `store.showToast` now suppresses minor notifications and allows errors + `priority='main'` calls (imports, exports/PDF, backup/restore, statement delete, clear, sample load, data-changing rule/delete warnings). R17/R18 verify theme/compact are silent by default and `?toasts=all` re-enables them; README documents the config.
+
 (End of run log.)

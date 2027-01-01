@@ -33,12 +33,12 @@ export default function TransactionsView() {
   function doCsv() {
     const res = exportCsv(state, selectedMonths);
     if (!res.ok) { showToast((res.error && res.error.message) || 'CSV export failed.', 'error'); return; }
-    showToast('CSV downloaded · ' + res.rowCount + ' rows', 'success');
+    showToast('CSV downloaded · ' + res.rowCount + ' rows', 'success', undefined, 'main');
   }
   function doExcel() {
     const res = exportExcel(state, selectedMonths);
     if (!res.ok) { showToast((res.error && res.error.message) || 'Excel export failed.', 'error', 6000); return; }
-    showToast('Excel downloaded', 'success');
+    showToast('Excel downloaded', 'success', undefined, 'main');
   }
 
   return (

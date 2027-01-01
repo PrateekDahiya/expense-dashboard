@@ -3,10 +3,10 @@
 ## Final runs (2027-01-01, fresh production build, including dashboard follow-up fixes I-10/I-11/I-12)
 | Suite | Command | Result |
 | --- | --- | --- |
-| Core unit/integration/export | `npm test` | **120 passed**, 0 failed, 0 skipped |
+| Core unit/integration/export | `npm test` | **121 passed**, 0 failed, 0 skipped |
 | MySQL backend (`finlens_test`) | `npm run test:db` | **26 passed**, 0 failed, 0 skipped |
 | Build + React browser E2E (`finlens_e2e`) | `npm run test:e2e` | **24 passed**, 0 failed, 0 skipped (~55 s) |
-| All suites (fresh build) | `npm run test:all` | **170 passed**, 0 failed, 0 skipped |
+| All suites (fresh build) | `npm run test:all` | **171 passed**, 0 failed, 0 skipped |
 
 Artifacts:
 - `test-results/unit-summary.json`
@@ -20,7 +20,7 @@ Build: `vite build` succeeds. Output: `dist/index.html` (1.66 kB), CSS 58.48 kB 
 ## React E2E scenarios (24/24 passed)
 | ID | Coverage | Result |
 | --- | --- | --- |
-| R01 | Onboarding, sample load, 8 stats, 5 charts, pending panel, desktop hamburger hidden, history AG Grid | PASS |
+| R01 | Onboarding, sample load, 8 stats, 5 charts, chart axis k/L formatting, compact reconciled chip, card hover lift, pending panel, desktop hamburger hidden, history AG Grid | PASS |
 | R02 | Dec 2025 reconciliation/stats/pending/sample flags; category tooltip value, Other Expenses progress fill widths/percentages, Recent Transactions spacing | PASS |
 | R03 | Chart drills (bar/doughnut), Open in Transactions filter, cash-flow month switch | PASS |
 | R04 | Pending transfer resolve + remembered rule, reload persistence, rule listing | PASS |
@@ -36,7 +36,7 @@ Build: `vite build` succeeds. Output: `dist/index.html` (1.66 kB), CSS 58.48 kB 
 | R14 | Month multi-select custom popover, last-month guard, combined totals + category tooltip (`Rent ₹36,000.00 (2 txns)`), Reports restriction, combined transactions, multi-month CSV, PDF chooser, reload persistence, keyboard/outside click | PASS |
 | R15 | PDF pending gate, resolve all, valid PDF download, multi-month PDF chooser per month | PASS |
 | R16 | CSV/Excel exports single + multi-month (dashboard/transactions), Simplified Name/Channel columns | PASS |
-| R17 | Light/dark/system app + sidebar + grid theming, persistence, compact in both themes | PASS |
+| R17 | Light/dark/system app + sidebar + grid theming, persistence, compact in both themes, default toast suppression + `?toasts=all` override | PASS |
 | R18 | No hamburger docked at 1440/1024; compact rail 76px + labels/tooltips/badge/persistence; mobile 268px labelled drawer despite compact pref | PASS |
 | R19 | Hash routing all tabs, refresh keeps tab, deep link, invalid hash normalizes, upload refresh clean, back/forward hashchange | PASS |
 | R20 | Settings MySQL info, date order persistence, backup export/import, statement delete, CLEAR-gated reset | PASS |
@@ -52,7 +52,7 @@ The first E2E run exposed the bundled-Chart test hook gap and several real UI de
 1. Run 1: 0/24 — bundled `Chart` not global (test hook) + password autofocus + mobile overflow.
 2. Runs 2–4: fixed AG Grid v34 click handler, mobile upload CSS, settings overflow, empty overlay, harness row/ID/async helpers.
 3. Run 5–7: 22/24 → 24/24 after empty-overlay/displayedCount and mobile settings containment fixes.
-4. Final `npm run test:all`: **170/170 passed** after the last build.
+4. Final `npm run test:all`: **171/171 passed** after the last build (format unit test added; 121 core + 26 DB + 24 E2E).
 
 ## Visual QA checklist
 - [x] Light dashboard + sidebar (`r01-dashboard-light.png`, `r14-combined.png`, `r21-mobile-dashboard.png`)

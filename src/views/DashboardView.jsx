@@ -32,6 +32,24 @@ function StatCard({ id, label, value, help, icon, accent, smallValue }) {
   );
 }
 
+function reconEquation(summary) {
+  return 'Opening ' + formatINR(summary.openingBalancePaise) + ' + Credits ' + formatINR(summary.totalCreditsPaise) + ' − Debits ' + formatINR(summary.totalDebitsPaise) + ' = ' + formatINR(summary.computedClosingPaise);
+}
+
+function reconChipTooltip(summary) {
+  const rec = summary.reconciliation || {};
+  const stmtById = {};
+  summary.statements.forEach((s) => { stmtById[s.id] = s; });
+  const lines = [reconEquation(summary)];
+  (rec.statements || []).forEach((rs) => {
+    const st = stmtById[rs.statementId];
+    const label = summary.isMulti && st ? monthLabel(st.meta.reportMonth) : (rs.fileName || 'Statement');
+    const status = rs.status === 'reconciled' ? 'Reconciled' : rs.status === 'mismatch' ? 'Mismatch ' + formatINR(rs.differencePaise, { signed: true }) : 'Unavailable';
+    lines.push(label + ': ' + status);
+  });
+  return lines.join('\n');
+}
+
 function ReconBanner({ summary, state }) {
   const status = summary.reconStatus;
   const rec = summary.reconciliation || {};
@@ -40,7 +58,7 @@ function ReconBanner({ summary, state }) {
   let title, detail, side = null;
   if (status === 'reconciled') {
     title = 'Reconciled' + suffix;
-    detail = 'Opening ' + formatINR(summary.openingBalancePaise) + ' + Credits ' + formatINR(summary.totalCreditsPaise) + ' − Debits ' + formatINR(summary.totalDebitsPaise) + ' = ' + formatINR(summary.computedClosingPaise);
+    detail = reconEquation(summary);
   } else if (status === 'mismatch') {
     title = 'Mismatch' + suffix;
     detail = 'Calculated closing ' + (summary.computedClosingPaise === null ? 'not available' : formatINR(summary.computedClosingPaise)) + ' vs statement ' + (summary.closingBalancePaise === null ? 'not available' : formatINR(summary.closingBalancePaise)) + '. Nothing was adjusted.';
@@ -143,7 +161,7 @@ export default function DashboardView() {
       resetStoredFilters('transactions');
       resetStoredFilters('dashboard-history');
       setSampleConfirm(false);
-      showToast('Sample data loaded · Oct–Dec 2025', 'info', 3600);
+      showToast('Sample data loaded · Oct–Dec 2025', 'info', 3600, 'main');
       navigateTo('dashboard');
     }
   }, [commit, showToast]);
@@ -158,19 +176,19 @@ export default function DashboardView() {
     setExportOpen(false);
     const res = exportCsv(state, selectedMonths);
     if (!res.ok) { showToast((res.error && res.error.message) || 'CSV export failed.', 'error'); return; }
-    showToast('CSV downloaded · ' + res.rowCount + ' rows', 'success');
+    showToast('CSV downloaded · ' + res.rowCount + ' rows', 'success', undefined, 'main');
   }
   function doExcel() {
     setExportOpen(false);
     const res = exportExcel(state, selectedMonths);
     if (!res.ok) { showToast((res.error && res.error.message) || 'Excel export failed.', 'error', 6000); return; }
-    showToast('Excel downloaded', 'success');
+    showToast('Excel downloaded', 'success', undefined, 'main');
   }
   function downloadPdf(monthKey) {
     const res = exportPdfForMonth(state, monthKey);
     if (!res.ok) { showToast((res.error && res.error.message) || 'The PDF report could not be generated.', 'error', 6000); return; }
     setPdfChooser(false);
-    showToast('Report downloaded · ' + res.pageCount + ' pages', 'success', 3600);
+    showToast('Report downloaded · ' + res.pageCount + ' pages', 'success', 3600, 'main');
   }
   function onPdfClick() {
     if (!summary.isMulti) { downloadPdf(summary.primaryMonth); return; }
@@ -317,6 +335,9 @@ export default function DashboardView() {
   const recent = summary.transactions.map((t, i) => ({ t, i })).sort((a, b) => String(b.t.date).localeCompare(String(a.t.date)) || b.i - a.i).slice(0, 6).map((x) => x.t);
   const monthsInfo = {};
   months.forEach((m) => { monthsInfo[m.monthKey] = m; });
+  const hasReconSideNotes = dupCount > 0 || summary.integrityWarnings.length > 0;
+  const showReconBanner = summary.reconStatus !== 'reconciled' || hasReconSideNotes;
+  const reconSuffix = summary.isMulti ? ' · ' + summary.selectedMonths.length + ' months' : (summary.statementCount > 1 ? ' · ' + summary.statementCount + ' statements' : '');
 
   return (
     <div className="view-enter">
@@ -326,6 +347,11 @@ export default function DashboardView() {
           <div className="dash-sub">{sub}</div>
           <div className="hero-meta">
             {summary.isSample ? <span className="chip sample"><Icon name="sparkles" size={12} /> Sample data</span> : null}
+            {summary.reconStatus === 'reconciled' ? (
+              <span className="chip good" data-testid="recon-chip" title={reconChipTooltip(summary)}>
+                <Icon name="check" size={12} /> Reconciled{reconSuffix}
+              </span>
+            ) : null}
             {acctLabels.map((a) => <span key={a} className="chip"><Icon name="file" size={12} /> {a}</span>)}
           </div>
         </div>
@@ -351,7 +377,7 @@ export default function DashboardView() {
         </div>
       </div>
 
-      <ReconBanner summary={summary} state={state} />
+      {showReconBanner ? <ReconBanner summary={summary} state={state} /> : null}
 
       <div className="stat-grid">
         <StatCard id="opening" label="Opening Balance" value={summary.openingBalancePaise === null ? 'Not available' : formatINR(summary.openingBalancePaise)} help={summary.openingBalancePaise === null ? 'Not in statement' : 'Statement opening'} icon="wallet" accent="neutral" smallValue={summary.openingBalancePaise === null} />

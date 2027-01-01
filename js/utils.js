@@ -292,9 +292,8 @@
     var sign = neg ? '-' : '';
     var v;
     if (abs >= 1000000000) v = (abs / 1000000000).toFixed(abs % 1000000000 === 0 ? 0 : 1) + 'Cr';
-    else if (abs >= 10000000) v = (abs / 10000000).toFixed(abs >= 100000000 ? 0 : 1) + 'Cr';
-    else if (abs >= 100000) v = (abs / 100000).toFixed(abs >= 10000000 ? 0 : 1) + 'L';
-    else if (abs >= 1000) v = (abs / 1000).toFixed(abs >= 100000 ? 0 : 1) + 'k';
+    else if (abs >= 10000000) v = (abs / 10000000).toFixed(abs >= 100000000 ? 0 : 1) + 'L';
+    else if (abs >= 100000) v = (abs / 100000).toFixed(abs >= 10000000 ? 0 : 1) + 'k';
     else return sign + '₹' + Math.round(abs / 100);
     return sign + '₹' + v.replace(/\.0(?=[A-Za-z])/, '');
   }

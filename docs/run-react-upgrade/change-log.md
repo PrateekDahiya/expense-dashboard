@@ -99,4 +99,8 @@
 - `DashboardView`: all-ready multi-month selection now downloads directly (no chooser); mixed pending opens chooser with per-month buttons + “Download ready months (N)”+ `pdfBusy` guard; titles/toasts updated.
 - R15 verifies combined PDF filename, `%PDF`, EOF, merged page count > single month and toast; R24 verifies mixed pending chooser “Download ready months”; core 122 pass, E2E 24/24 pass.
 
+## 2027-01-01 — Backlog U-08: modern finance-platform UI refresh
+- Refreshed tokens/presentation in `src/theme.css`: neutral canvas with soft radial accents, floating rounded topbar, gradient dashboard hero, uppercase stat labels with larger bold figures, softer 18–24px cards/buttons, refined light/dark palettes and sidebar; removed left stat accent bars in favor of tinted icon tiles.
+- Preserved all data-testids/layout behavior and full functionality; re-ran UX capture (no overflow/clipped text, zero console errors) and `npm run test:all` (122 core + 26 DB + 24 E2E = 172 pass).
+
 (End of run log.)

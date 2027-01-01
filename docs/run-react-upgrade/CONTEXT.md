@@ -8,7 +8,7 @@ Project record for the React migration and the seven requested UI changes. It do
 | --- | --- |
 | `README.md` | Short index of this run folder and working agreement |
 | `plan.md` | Scope, target architecture, phases, data/settings migration design, feature designs (multi-month filter, sidebar modes, hash tabs, theming, AG Grid, simplified names) |
-| `decisions.md` | Numbered decisions D1–D23 with rationale: React/Vite/AG Grid choice, multi-month aggregation semantics, additive DB columns, grid scope, simplified-name policy, palette/sidebar/compact behavior, tests, server-required limitation, user-directed hold, merged multi-month PDF |
+| `decisions.md` | Numbered decisions D1–D24 with rationale: React/Vite/AG Grid choice, multi-month aggregation semantics, additive DB columns, grid scope, simplified-name policy, palette/sidebar/compact behavior, tests, server-required limitation, user-directed hold, merged multi-month PDF, modern finance UI refresh |
 | `issue-log.md` | Defect table and details: migration issues I-01…I-09 and user-reported dashboard fixes I-10 (category tooltip amount), I-11 (Other Expenses progress line), I-12 (Other Expenses/Recent spacing) — all closed with retest evidence |
 | `test-plan.md` | Test levels, new core/DB cases, R01–R24 browser scenario matrix, commands, visual QA checklist |
 | `test-results.md` | Final recorded runs/artifacts, scenario pass table, visual QA checklist, limitations |

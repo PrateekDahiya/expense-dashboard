@@ -61,6 +61,7 @@ npm run test:all    # fresh build + all suites: 170 tests
   - User-reported dashboard follow-ups: I-10 horizontal-bar tooltip amount, I-11 empty Other Expenses progress lines, I-12 missing margin before Recent Transactions — fixed with R02/R14 regression assertions.
   - Backlog polish: I-13 compact reconciled chip (replaces always-on banner), I-14 chart axis k/L/Cr unit bug, I-15 toast verbosity config (errors + main actions only by default), I-16 combined multi-month PDF downloads (D23).
   - UX review (separate `docs/ux-review/`): UX-01/02/03/04/05/06/07/08 fixed; 2 minor items remain open (UX-09 toast overlay, UX-10 mobile category legend).
+  - Backlog: U-08 modern finance-platform visual refresh (D24) — neutral canvas/radial accents, floating topbar, gradient hero, refined cards/typography/theme tokens; verified with re-captured UX screenshots + full suite.
 - **Visual QA:** reviewed light/dark, compact, multi-month popover, AG Grid, upload/error/password/duplicates, mobile dashboard/drawer/modal; automated R21 asserts no horizontal overflow across all views; harness fails on unexpected console/page errors.
 - **Runtime check:** `/api/health` OK (MySQL 8.0.46, schema v1); served HTML references the current `dist` bundle generated after the follow-up fixes.
 

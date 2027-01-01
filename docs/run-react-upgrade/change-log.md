@@ -48,4 +48,10 @@
 - User instruction: only note issues for now and revert the change related to the proposed issues. Only the attempted I-10 tooltip fix (`src/components/charts.jsx`) and its temporary E2E assertion existed in code; both are fully reverted and `dist/` rebuilt from reverted source. No code changes were made for I-11 or I-12. All three issues logged as Open in `issue-log.md`; awaiting user go-ahead before any investigation/fix.
 - Revert verification: reverted tooltip code restored to original `parsed` logic, temporary E2E assertion removed, runtime bundle rebuilt and served; no source changes for I-11/I-12 exist. (An interrupted test re-run after revert is not used as evidence; baseline `test:all` green remains valid because source matches the pre-tooltip-fix passing tree.)
 
+## 2027-01-01 — Repository cleanup and documentation pass
+- Removed unused legacy code/artifacts: vanilla UI modules (`js/app.js`, `js/dashboard.js`, `js/transactions.js`, `js/categoriesView.js`, `js/uploadView.js`), old `css/`, legacy `tests/e2e*` suite, unused vendor JS bundles, `PROMPT.md`; old E2E fixture generator moved to `tests/react-e2e/fixtures.mjs` with generated fixtures git-ignored.
+- Kept historical docs, reorganized into `docs/planning/` (00–06, 12–15), `docs/testing/` (07, 08, 10) and `docs/records/` (09, 11); current React record remains `docs/run-react-upgrade/`; `docs/README.md` now indexes current + historical docs separately.
+- `dist/` and `tests/react-e2e/fixtures/` are now git-ignored; removed `/css/` static serving, updated DB static/security tests for current assets; README updated; added root + per-directory `CONTEXT.md` guides.
+- Verification after cleanup: `npm run test:all` = core 120 passed, DB 26 passed, React E2E 24 passed (170 total), 0 failed.
+
 (End of run log.)

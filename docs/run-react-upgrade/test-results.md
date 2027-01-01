@@ -69,5 +69,5 @@ The first E2E run exposed the bundled-Chart test hook gap and several real UI de
 ## Notes and limitations
 - Built SPA requires the local Node server (D21); `file://` is not supported. R22 verifies the connection panel/retry by aborting `/api/state` instead.
 - Runtime `finlens` DB was not reset; verified intact after tests: 2 statements, 122 transactions, 6 rules, 0 custom categories. Additive `selected_months`/`sidebar_mode` values normalize on the first React load (D17).
-- Legacy vanilla E2E files under `tests/e2e*` remain unreferenced history; `package.json` scripts point to the new React suite.
+- Legacy vanilla E2E files under `tests/e2e*` were removed during repo cleanup; the React suite lives in `tests/react-e2e/` with its fixture generator at `tests/react-e2e/fixtures.mjs` and `package.json` scripts point only to the React suite.
 - Production bundle is not code-split; acceptable for a local single-user app, noted for future optimization.

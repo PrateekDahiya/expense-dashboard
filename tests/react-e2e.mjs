@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { startServer } from '../tests/serve.mjs';
-import { ensureFixtures } from '../tests/e2e/fixtures.mjs';
+import { ensureFixtures } from './react-e2e/fixtures.mjs';
 import { runAll, registry, ROOT, E2E_RESULTS_DIR } from '../tests/react-e2e/harness.mjs';
 import '../tests/react-e2e/scenarios-core.mjs';
 import '../tests/react-e2e/scenarios-grid.mjs';

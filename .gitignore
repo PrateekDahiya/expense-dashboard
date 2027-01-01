@@ -1,9 +1,11 @@
 node_modules/
+dist/
 server/.env
 server/mysql-data/
 server/*.log
 server/*.err
 .DS_Store
 test-results/
+tests/react-e2e/fixtures/
 
 docs/AccountStatement_*.pdf

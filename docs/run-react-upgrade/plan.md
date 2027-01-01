@@ -2,7 +2,7 @@
 
 ## 1. Why this run exists
 
-The user requested a React migration because the vanilla HTML/CSS UI is becoming hard to maintain, then re-submitted seven UI requirements. Earlier feasibility work (`docs/15-ui-upgrade-plan.md`) showed vanilla JS could implement them; the user has explicitly decided on React for better UX and maintainability. This plan supersedes `docs/15-ui-upgrade-plan.md` where it conflicts (React is now in scope).
+The user requested a React migration because the vanilla HTML/CSS UI is becoming hard to maintain, then re-submitted seven UI requirements. Earlier feasibility work showed vanilla JS could implement them; the user explicitly decided on React for better UX and maintainability. This plan supersedes the earlier vanilla feasibility plan (kept for history under `docs/planning/15-ui-upgrade-plan.md`).
 
 ## 2. What stays and what changes
 
@@ -17,7 +17,7 @@ The user requested a React migration because the vanilla HTML/CSS UI is becoming
 - New pure module `js/description.js` for simplified display names; core exports add simplified columns to CSV/Excel.
 - Additive settings/DB fields: `selectedMonths`, `sidebarMode`.
 - New React app source under `src/`, new React E2E suite replacing legacy vanilla-UI E2E tests.
-- Legacy UI files (`js/app.js`, `js/dashboard.js`, `js/transactions.js`, `js/categoriesView.js`, `js/uploadView.js`, old CSS) remain in the repo as unreferenced history; docs note this.
+- Legacy UI files (`js/app.js`, `js/dashboard.js`, `js/transactions.js`, `js/categoriesView.js`, `js/uploadView.js`, old CSS) and legacy `tests/e2e*` were removed during repository cleanup; only the shared core modules remain in `js/`.
 
 ## 3. Target architecture
 
@@ -105,7 +105,7 @@ Existing state JSON (schema v1) remains valid. Additive settings:
 - `js/description.js` pure UMD parser → `{display, channel, confident, original}`. Channel detection + boilerplate/ref/bank-code/handle stripping + UPI/NEFT/POS/ATM/cheque extraction + casing + fallback cleaned original. Never invents purpose; raw stored description/categorization/PDF unchanged.
 - Examples: UPI/DR/.../ZOMATO L/... SBI footer → "Zomato"; ZEPTO MA → "Zepto"; NEFT salary footer → "Salary Dec 2025 Acme Corp"; POS ABC LOCAL STORE → "ABC Local Store"; ATM cash → "ATM withdrawal".
 - UI: grids/pending/recent/spotlights/breakdown/drill show simplified name + "original" viewer/tooltip; edit modal shows simplified heading + original narration; export CSV/Excel add `Simplified Name`, `Channel` columns while keeping original `Description`; PDF unchanged.
-- Full requirements mapping documented in `docs/15-ui-upgrade-plan.md` §7 (rules retained, with React UI delivery).
+- Full requirements mapping documented in these run docs and the root `README.md` §7 (rules retained, with React UI delivery).
 
 ## 6. Phases and parallel work
 
@@ -116,7 +116,7 @@ Existing state JSON (schema v1) remains valid. Additive settings:
 | 2 | React scaffold: deps, Vite config, index.html, api/store/theme/icons/hashRoute; server static serving dist/assets | Main |
 | 3 | React shell: sidebar (expanded/compact/theme/mobile), topbar, MonthFilter, modal/toast, hash routing, settings API | Main |
 | 4 | React views: Dashboard, Transactions (AG Grid), Upload, Categories, Reports, Settings | Main (Agent UI-help for independent views if parallelizable) |
-| 5 | React E2E suite: rewrite legacy E2E for React + new scenarios for all 7 items; helpers for AG Grid, month filter, sidebar, hash, simplified names | Agent E2E + Main |
+| 5 | React E2E suite: new browser scenarios for core flows + all 7 items; helpers for AG Grid, month filter, sidebar, hash, simplified names | Agent E2E + Main |
 | 6 | Build, run all tests, fix failures, log issues, retest; visual QA screenshots light/dark/compact/mobile/multi-month/AG Grid | Main |
 | 7 | Final docs and report | Main |
 

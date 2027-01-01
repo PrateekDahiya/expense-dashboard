@@ -326,15 +326,15 @@ export async function createFinLensServer(options = {}) {
     const distRoot = path.join(staticRoot, 'dist');
     const isIndex = rel === '/index.html';
     const isAsset = rel.startsWith('/assets/');
-    const isLegacyStatic = rel.startsWith('/js/') || rel.startsWith('/css/');
-    if (!isIndex && !isAsset && !isLegacyStatic) { notFound(res); return; }
+    const isCoreStatic = rel.startsWith('/js/');
+    if (!isIndex && !isAsset && !isCoreStatic) { notFound(res); return; }
     const segments = rel.split('/').slice(1);
     for (const seg of segments) {
       if (!seg || seg === '.' || seg === '..' || seg.startsWith('.')) { notFound(res); return; }
     }
     // The React production build lives in dist/: index.html and hashed /assets.
     // Core UMD modules, the PDF worker and fonts remain served from the repo root /js.
-    const baseRoot = isLegacyStatic ? staticRoot : distRoot;
+    const baseRoot = isCoreStatic ? staticRoot : distRoot;
     let filePath;
     try {
       filePath = isIndex ? path.resolve(distRoot, 'index.html') : path.resolve(baseRoot, '.' + rel);
@@ -363,7 +363,7 @@ export async function createFinLensServer(options = {}) {
     const realRootPrefix = realRoot.toLowerCase() + path.sep;
     if (!realLower.startsWith(realRootPrefix)) { notFound(res); return; }
     const realRel = path.relative(realRoot, real).split(path.sep).join('/');
-    const relAllowed = isIndex ? realRel === 'index.html' : isAsset ? realRel.startsWith('assets/') : (realRel.startsWith('js/') || realRel.startsWith('css/'));
+    const relAllowed = isIndex ? realRel === 'index.html' : isAsset ? realRel.startsWith('assets/') : realRel.startsWith('js/');
     if (!relAllowed) { notFound(res); return; }
     for (const seg of realRel.split('/')) {
       if (!seg || seg === '.' || seg === '..' || seg.startsWith('.')) { notFound(res); return; }

@@ -4,7 +4,7 @@ import {
   uploadSelected, saveDownload, DEC_STATS, JAN_STATS, FEB_STATS, MAR_STATS, APR_STATS,
   assert, assertEq, assertIncludes, assertTextIncludes, assertNotIncludes, assertGreater, assertMatch
 } from './harness.mjs';
-import { TEST_PDF_PASSWORD, TEST_PDF_WRONG_PASSWORD } from '../e2e/fixtures.mjs';
+import { TEST_PDF_PASSWORD, TEST_PDF_WRONG_PASSWORD } from './fixtures.mjs';
 
 async function waitDashboardMonth(page, title) {
   await page.waitForFunction((expected) => {

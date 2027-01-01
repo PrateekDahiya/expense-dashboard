@@ -39,7 +39,7 @@ Everything runs on your computer: a React UI served by a local Node.js server wi
 # 1. Install dependencies
 npm install
 
-# 2. Build the React UI (dist/ is included in the repo, but rebuild after changing src/)
+# 2. Build the React UI (required; dist/ is git-ignored and generated locally)
 npm run build
 
 # 3. Start FinLens (initializes the managed local MySQL instance on first run if needed)
@@ -116,7 +116,7 @@ Local MySQL 8 database finlens (normalized statements/transactions/categories/ru
 - State saves go through a serialized save-first commit queue: the UI only adopts a change after the backend confirms it.
 - `settings.selected_months` and `settings.sidebar_mode` are additive MySQL columns; `activeMonth` remains the newest selected month. Active tabs are represented by URL hash (`#/dashboard`, `#/transactions`, …).
 - PDF parsing runs in-browser with `pdfjs-dist`; encrypted PDFs use an in-memory buffer and a password only for that unlock attempt.
-- `server/app.mjs` serves `dist/index.html`, `dist/assets/**`, and existing `/js/**` + `/css/**`; sensitive/server/docs/test paths are denied.
+- `server/app.mjs` serves `dist/index.html`, `dist/assets/**`, and core `/js/**` modules/fonts/worker; sensitive/server/docs/test paths are denied.
 
 ## Project structure
 
@@ -138,12 +138,13 @@ js/                        Core UMD modules (authoritative logic)
   demo.js                  sample data (Oct–Dec 2025)
 server/                    Local Node HTTP server, MySQL admin/config, managed instance
   app.mjs, db.mjs, server.mjs, admin.mjs, config.mjs, .env.example
-tests/                     Node core tests, MySQL tests, legacy E2E (unreferenced) and React E2E
-docs/                      Design/planning history and docs/run-react-upgrade/ run record
-dist/                      Built UI (served by the local server)
+tests/                     Core tests (run-tests.mjs, unit/), MySQL tests (server/), React E2E (react-e2e/)
+docs/                      Current documentation: run-react-upgrade/ project record + images/
+dist/                      Generated UI build (git-ignored; created by npm run build, served locally)
+CONTEXT.md                 Per-directory CONTEXT.md files explain each folder's contents and purpose
 ```
 
-The legacy vanilla UI files (`js/app.js`, `js/dashboard.js`, `js/transactions.js`, `js/categoriesView.js`, `js/uploadView.js`, old `css/`, `assets/`) and legacy `tests/e2e*` remain in the repo for history but are not used by the React app.
+Each important directory has a `CONTEXT.md` describing what lives there, what it does, and how it relates to the rest of the app. Start with the root [CONTEXT.md](CONTEXT.md) and [docs/README.md](docs/README.md).
 
 ## Supported statement formats
 
@@ -158,7 +159,7 @@ The legacy vanilla UI files (`js/app.js`, `js/dashboard.js`, `js/transactions.js
 - [Important decisions](docs/run-react-upgrade/decisions.md)
 - [Issue log](docs/run-react-upgrade/issue-log.md)
 - [Test plan](docs/run-react-upgrade/test-plan.md) and [test results](docs/run-react-upgrade/test-results.md)
-- [Historical project docs](docs/README.md)
+- [Documentation index](docs/README.md)
 
 ## Known issues / open follow-ups
 

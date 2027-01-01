@@ -423,7 +423,7 @@ export async function extractPdf(bufferOrBytes) {
   });
 }
 
-/* Mirrors the import decision application in js/uploadView.js#doImport (UI-owned file). */
+/* Mirrors the import decision application in src/views/UploadView.jsx#importDraft (UI-owned file). */
 export function applyImportDecisions(incoming, decisions, includeFlags) {
   const included = [];
   incoming.forEach(function (t, i) {

@@ -839,7 +839,7 @@ test('DB-13', 'Unsupported methods return 405 with Allow header', async () => {
   const staticPost = await rawRequest('/index.html', 'POST');
   assert.equal(staticPost.status, 405);
   assert.equal(staticPost.headers.allow, 'GET, HEAD');
-  const staticPut = await rawRequest('/js/app.js', 'PUT');
+  const staticPut = await rawRequest('/js/utils.js', 'PUT');
   assert.equal(staticPut.status, 405);
   assert.equal(staticPut.headers.allow, 'GET, HEAD');
 }, { area: 'api' });
@@ -878,13 +878,12 @@ test('DB-15', 'Static / and /index.html served with HTML MIME, no-cache and secu
   assert.equal(head.headers.get('x-content-type-options'), 'nosniff');
 }, { area: 'static' });
 
-test('DB-16', 'Static CSS/JS/vendor/font assets served with correct MIME types', async () => {
+test('DB-16', 'Static JS/vendor/font assets served with correct MIME types', async () => {
   const cases = [
-    ['/css/style.css', 'text/css; charset=utf-8', 'body'],
-    ['/css/dashboard.css', 'text/css; charset=utf-8', ''],
-    ['/js/app.js', 'text/javascript; charset=utf-8', 'FinLens'],
+    ['/js/utils.js', 'text/javascript; charset=utf-8', 'FinLens'],
     ['/js/storage.js', 'text/javascript; charset=utf-8', 'validateState'],
-    ['/js/vendor/chart.umd.min.js', 'text/javascript; charset=utf-8', ''],
+    ['/js/finance/calculations.js', 'text/javascript; charset=utf-8', 'summarizeSelection'],
+    ['/js/vendor/pdf.worker.min.js', 'text/javascript; charset=utf-8', ''],
     ['/js/vendor/fonts/poppins-embed.js', 'text/javascript; charset=utf-8', ''],
     ['/js/parser/csvParser.js', 'text/javascript; charset=utf-8', '']
   ];
@@ -906,7 +905,7 @@ test('DB-16', 'Static CSS/JS/vendor/font assets served with correct MIME types',
   assert.ok(buf.length > 1000);
   assert.equal(Number(ttf.headers.get('content-length')), buf.length);
 
-  for (const p of ['/js/does-not-exist.js', '/css/nope.css', '/nope.html']) {
+  for (const p of ['/js/does-not-exist.js', '/assets/nope.css', '/nope.html']) {
     const res = await fetch(ctx.app.url + p);
     assert.equal(res.status, 404, p);
   }
@@ -921,15 +920,15 @@ test('DB-17', 'Static serving denies server/docs/tests/node_modules/config and d
     '/server/mysql-data/auto.cnf',
     '/package.json',
     '/package-lock.json',
-    '/docs/13-mysql-backend.md',
-    '/docs/02-data-model.md',
+    '/docs/README.md',
+    '/docs/run-react-upgrade/issue-log.md',
     '/node_modules/mysql2/package.json',
     '/node_modules/mysql2/lib/connection.js',
     '/tests/server/run-db-tests.mjs',
     '/tests/unit/exports.test.mjs',
     '/test-results/unit-summary.json',
     '/.gitignore',
-    '/PROMPT.md',
+    '/README.md',
     '/js/.hidden.js',
     '/index.html/../package.json',
     '/assets/',
@@ -958,7 +957,7 @@ test('DB-18', 'Static serving rejects traversal attempts (plain and encoded vari
   const traversalPaths = [
     '/js/../package.json',
     '/js/../server/.env',
-    '/css/../server/.env',
+    '/assets/../server/.env',
     '/js/%2e%2e/package.json',
     '/js/%2E%2E/package.json',
     '/js/..%2fpackage.json',
@@ -970,8 +969,8 @@ test('DB-18', 'Static serving rejects traversal attempts (plain and encoded vari
     '/..%2fpackage.json',
     '/js/....//package.json',
     '/js/%252e%252e/package.json',
-    '/js/%00app.js',
-    '/js/app.js%00.css'
+    '/js/%00utils.js',
+    '/js/utils.js%00.css'
   ];
   const password = ctx.cfg.db.password;
   for (const p of traversalPaths) {

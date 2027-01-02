@@ -17,6 +17,7 @@ Start with the project [README](../README.md) for setup, features, architecture,
 | [run-react-upgrade/README.md](run-react-upgrade/README.md) | Index for the current upgrade-run docs |
 | [ux-review/README.md](ux-review/README.md) | Separate UX review: checklist/findings and the actionable UX issue list (`UX-01` …) |
 | [feature-plans/user-accounts-and-combined-pdf.md](feature-plans/user-accounts-and-combined-pdf.md) | Plan for U-09 multi-user auth/admin roles and U-10 integrated combined multi-month PDF |
+| [feature-plans/finance-platform-audit.md](feature-plans/finance-platform-audit.md) | Audit of 12 requested finance-platform enhancements: what exists, what is partial/missing, reusable pieces and phased proposal |
 | [images/dashboard-light.png](images/dashboard-light.png) | Dashboard screenshot used in the root README |
 
 ## Historical documentation (kept for project history)

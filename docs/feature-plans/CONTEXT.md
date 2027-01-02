@@ -7,6 +7,8 @@ Plans for feature work picked from `BACKLOG.md`, written before implementation. 
 | File | Plan |
 | --- | --- |
 | `user-accounts-and-combined-pdf.md` | U-09 multi-user accounts/auth/roles + legacy data claim, and U-10 integrated combined multi-month PDF; decisions, schema, API, frontend, tests and phased delivery |
+| `ui-improvements-plan.md` | Implementation plan for UI-01…UI-16 visual/UX improvements (implemented) |
+| `finance-platform-audit.md` | Audit of 12 requested personal-finance platform enhancements: existing vs partial/missing, cross-cutting schema/analytics gaps, suggested phased roadmap |
 
 ## Conventions
 
